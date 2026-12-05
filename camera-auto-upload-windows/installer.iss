@@ -1,5 +1,5 @@
 #define MyAppName "Camera Auto Upload"
-#define MyAppVersion "1.0.8"
+#define MyAppVersion "1.0.9"
 #define MyAppPublisher "Camera Auto Upload"
 #define MyAppExeName "CameraAutoUpload.Windows.exe"
 
@@ -36,4 +36,12 @@ Name: "{autoprograms}\Camera Auto Upload"; Filename: "{app}\{#MyAppExeName}"; Wo
 Name: "{autodesktop}\Camera Auto Upload"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
+; 1.0.9: let the camera (FTP 2121) and the phone app (Phone Link TCP 2122 / UDP 2123) reach this PC on home/private networks.
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Camera Auto Upload"""; Flags: runhidden waituntilterminated
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Camera Auto Upload"" dir=in action=allow program=""{app}\{#MyAppExeName}"" enable=yes profile=private,domain"; Flags: runhidden waituntilterminated
 Filename: "{app}\{#MyAppExeName}"; Description: "Launch Camera Auto Upload"; Flags: nowait postinstall skipifsilent
+; In-app updates install silently; reopen the app afterwards.
+Filename: "{app}\{#MyAppExeName}"; Flags: nowait skipifnotsilent
+
+[UninstallRun]
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Camera Auto Upload"""; Flags: runhidden waituntilterminated; RunOnceId: "RemoveFirewallRule"

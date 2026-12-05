@@ -19,6 +19,7 @@ public partial class MainWindow : Window
     readonly FtpReceiverService ftp = new();
     readonly WatchFolderService watcher = new();
     readonly UploadQueueService uploads = new();
+    readonly PhoneLinkService phoneLink = new();
     readonly Stack<string> undo = new();
     readonly Stack<string> redo = new();
     readonly Dictionary<Guid, FrameworkElement> layerVisuals = new();
@@ -65,7 +66,22 @@ public partial class MainWindow : Window
 
         RefreshVisuals();
         RefreshHome();
-        Closed += (_, _) => { ftp.Dispose(); watcher.Dispose(); };
+        Closed += (_, _) => { ftp.Dispose(); watcher.Dispose(); phoneLink.Dispose(); };
+
+        // Phone Link: settings typed here sync to the phone app over home Wi-Fi, and back.
+        phoneLink.Log += Log;
+        phoneLink.RemoteChanged += _ => Dispatcher.InvokeAsync(ApplyPhoneLinkValues);
+        phoneLink.Start();
+        ApplyPhoneLinkValues();
+
+        // 1.0.9: the tether folder is watched again automatically after a restart.
+        if (!string.IsNullOrWhiteSpace(settings.WatchFolder) && Directory.Exists(settings.WatchFolder))
+        {
+            watcher.Start(settings.WatchFolder);
+            WatchStatusText.Text = "WATCHING — " + settings.WatchFolder; WatchStatusText.Foreground = Brushes.LightGreen;
+        }
+        else if (!string.IsNullOrWhiteSpace(settings.WatchFolder)) Log("Tether folder not found, not watching: " + settings.WatchFolder);
+        _ = CheckForUpdateAsync(false);
         Log($"Camera Auto Upload Windows {AppVersion} started");
         Title = $"Camera Auto Upload for Windows — v{AppVersion}";
         VersionText.Text = $"WINDOWS v{AppVersion}";
@@ -119,6 +135,86 @@ public partial class MainWindow : Window
         if (UploadChoiceCombo.SelectedItem is ComboBoxItem ci && Enum.TryParse<UploadChoice>(ci.Tag?.ToString(), out var choice)) settings.UploadChoice = choice;
         SettingsStore.Save(settings);
         RefreshHome();
+    }
+
+    /// <summary>The phone signs in to Flickr; its login (and key) is reused here so nothing is typed twice.</summary>
+    void ApplyPhoneLinkValues()
+    {
+        bool changed = false;
+        void Take(string key, Func<string> get, Action<string> set)
+        {
+            var v = phoneLink.GetString(key);
+            if (!string.IsNullOrWhiteSpace(v) && v != get()) { set(v); changed = true; }
+        }
+        Take("flickr_key", () => settings.FlickrApiKey, v => settings.FlickrApiKey = v);
+        Take("flickr_secret", () => settings.FlickrApiSecret, v => settings.FlickrApiSecret = v);
+        Take("access_token", () => settings.FlickrToken, v => settings.FlickrToken = v);
+        Take("access_secret", () => settings.FlickrTokenSecret, v => settings.FlickrTokenSecret = v);
+        if (!changed) return;
+        SettingsStore.Save(settings);
+        ApplySettingsToUi();
+        Log("Flickr login updated from the phone");
+    }
+
+    // ---------------------------------------------------------------- In-app updates (1.0.9)
+
+    const string UpdateManifestUrl = "https://raw.githubusercontent.com/sBranha/Software-Updates/camera-auto-upload-updates/windows/latest.json";
+    string? updateVersion, updateUrl, updateSha;
+
+    async Task CheckForUpdateAsync(bool interactive)
+    {
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+            var json = await http.GetStringAsync(UpdateManifestUrl + "?t=" + DateTime.UtcNow.Ticks);
+            using var doc = JsonDocument.Parse(json);
+            var v = doc.RootElement.GetProperty("version").GetString() ?? "";
+            if (Version.TryParse(v, out var remote) && Version.TryParse(AppVersion, out var mine) && remote > mine)
+            {
+                updateVersion = v;
+                updateUrl = doc.RootElement.GetProperty("installer").GetString();
+                updateSha = doc.RootElement.TryGetProperty("sha256", out var sh) ? sh.GetString() : null;
+                UpdateButton.Content = $"Update to {v}";
+                UpdateButton.Visibility = Visibility.Visible;
+                Log($"Update available: Windows {v}");
+            }
+            else if (interactive) System.Windows.MessageBox.Show(this, $"You have the latest version ({AppVersion}).", "Camera Auto Upload");
+        }
+        catch (Exception ex) { if (interactive) System.Windows.MessageBox.Show(this, "Couldn't check for updates: " + ex.Message, "Camera Auto Upload"); }
+    }
+
+    async void Update_Click(object sender, RoutedEventArgs e)
+    {
+        if (updateUrl == null) { await CheckForUpdateAsync(true); return; }
+        if (System.Windows.MessageBox.Show(this, $"Install Camera Auto Upload {updateVersion} now? The app closes, updates, and opens again. Your settings and upload queue are kept.", "Update", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+        try
+        {
+            UpdateButton.IsEnabled = false; UpdateButton.Content = "Downloading…";
+            var path = Path.Combine(Path.GetTempPath(), $"CameraAutoUpload-Setup-{updateVersion}.exe");
+            using (var http = new HttpClient { Timeout = TimeSpan.FromMinutes(10) })
+            {
+                var bytes = await http.GetByteArrayAsync(updateUrl + "?t=" + DateTime.UtcNow.Ticks);
+                if (!string.IsNullOrEmpty(updateSha))
+                {
+                    var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
+                    if (!hash.Equals(updateSha, StringComparison.OrdinalIgnoreCase)) throw new IOException("The download didn't match (checksum). Try again.");
+                }
+                await File.WriteAllBytesAsync(path, bytes);
+            }
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path, "/SILENT /SUPPRESSMSGBOXES /CLOSEAPPLICATIONS /NORESTART") { UseShellExecute = true });
+            System.Windows.Application.Current.Shutdown();
+        }
+        catch (Exception ex)
+        {
+            UpdateButton.IsEnabled = true; UpdateButton.Content = $"Update to {updateVersion}";
+            System.Windows.MessageBox.Show(this, "Update failed: " + ex.Message, "Update");
+        }
+    }
+
+    void PhoneLink_Click(object sender, RoutedEventArgs e)
+    {
+        var w = new PhoneLinkWindow(phoneLink, ApplyPhoneLinkValues) { Owner = this };
+        w.Show();
     }
 
     void RefreshHome()
@@ -766,9 +862,14 @@ public partial class MainWindow : Window
 
             if (settings.FlickrEnabled && isJpeg)
             {
-                if (settings.UploadChoice is UploadChoice.OriginalOnly or UploadChoice.Both) await uploads.EnqueueAsync(originalCopy);
+                // 1.0.9: "Edited only" with no locked layout used to queue nothing at all. Upload the original instead.
+                bool sendOriginal = settings.UploadChoice is UploadChoice.OriginalOnly or UploadChoice.Both || edited == null;
+                if (sendOriginal) await uploads.EnqueueAsync(originalCopy);
                 if (edited != null && settings.UploadChoice is UploadChoice.EditedOnly or UploadChoice.Both) await uploads.EnqueueAsync(edited);
+                if (edited == null && settings.UploadChoice == UploadChoice.EditedOnly) Log("No locked layout, so the original is uploaded: " + Path.GetFileName(originalCopy));
             }
+            else if (settings.FlickrEnabled && !isJpeg)
+                Log($"Not uploaded to Flickr (only JPEGs are sent): {Path.GetFileName(source)}");
             Dispatcher.Invoke(RefreshHome);
         }
         catch (Exception ex) { Log("Incoming file: " + ex.Message); }

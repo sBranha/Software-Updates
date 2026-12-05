@@ -46,6 +46,8 @@ public class DirectTransferService extends Service implements SimpleFtpServer.Li
     private ExecutorService uploads;
     private int uploadWorkers=3;
     private final ScheduledExecutorService retry=Executors.newSingleThreadScheduledExecutor(named("NAU-retry"));
+    private final ExecutorService pcLink=Executors.newSingleThreadExecutor(named("NAU-pclink"));
+    private volatile boolean pcLinkBusy;
     private final Handler main=new Handler(Looper.getMainLooper());
 
     // In-memory bookkeeping so nothing is processed twice.
@@ -84,7 +86,7 @@ public class DirectTransferService extends Service implements SimpleFtpServer.Li
     private static ThreadFactory named(String name){return r->{Thread t=new Thread(r,name);t.setDaemon(true);return t;};}
 
     @Override public void onCreate(){
-        super.onCreate();p=getSharedPreferences("settings",MODE_PRIVATE);migrateStableSettings();MultiCameraSupport.ensureDefaults(p);createChannel();cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
+        super.onCreate();p=getSharedPreferences("settings",MODE_PRIVATE);PcLink.watch(this);migrateStableSettings();MultiCameraSupport.ensureDefaults(p);createChannel();cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
         startForeground(NOTE_MAIN,mainNotification("Camera FTP receiver is starting"));
         // 0.9.1: exact shot order (1, 2, 3…) uploads one photo at a time; "faster" runs several.
         uploadWorkers=p.getBoolean("upload_exact_order",true)?1:Math.max(1,Math.min(4,p.getInt("upload_parallel",3)));
@@ -113,6 +115,7 @@ public class DirectTransferService extends Service implements SimpleFtpServer.Li
             p.edit().putString("last_ip",findBestLocalIp()).apply();
             if(usbTether!=null)usbTether.check();
             updateLocks();
+            syncWithPc();
         }catch(Throwable t){addEvent("Background check error: "+shortMessage(t));}
     }
 
@@ -140,11 +143,20 @@ public class DirectTransferService extends Service implements SimpleFtpServer.Li
         if("resume_receiver".equals(cmd)){resumeReceiver();return START_STICKY;}
         if("restart_receiver".equals(cmd)){restartReceiver();return START_STICKY;}
         if("retry_failed".equals(cmd)){retryFailedNow();return START_STICKY;}
+        if("pc_sync".equals(cmd)){syncWithPc();return START_STICKY;}
         if("kick_uploads".equals(cmd)){if(flickrEnabled()){if(uploadNetwork()==null)requestCellular();kickUploads();}return START_STICKY;}
         if(!p.getBoolean("receiver_paused",false))startServerOnly();
         if(flickrEnabled()){if(uploadNetwork()==null&&!cellularRequestActive)requestCellular();kickUploads();}
         else{releaseCellular();cellularState="not needed — Flickr uploads off";p.edit().putString("cellular_state",cellularState).apply();}
         return START_STICKY;
+    }
+
+    /** On home Wi-Fi with a linked PC: exchange settings and status. Never blocks the camera or uploads. */
+    private void syncWithPc(){
+        if(pcLinkBusy||!PcLink.isPaired(this)||PcLink.wifi(this)==null)return;
+        pcLinkBusy=true;
+        try{pcLink.execute(()->{try{PcLink.sync(this);}catch(Exception ignored){}finally{pcLinkBusy=false;}});}
+        catch(RejectedExecutionException e){pcLinkBusy=false;}
     }
 
     private void migrateStableSettings(){
@@ -666,7 +678,7 @@ public class DirectTransferService extends Service implements SimpleFtpServer.Li
         stopFtp();releaseCellular();
         p.edit().putBoolean("receiver_running",false).putString("ftp_state","Receiver stopped").putString("last_status","Receiver stopped").putBoolean("camera_ftp_session_active",false).putInt("status_uploading_count",0).apply();
         main.removeCallbacks(flushUi);
-        retry.shutdownNow();io.shutdownNow();saves.shutdownNow();overlays.shutdownNow();if(uploads!=null)uploads.shutdownNow();
+        retry.shutdownNow();pcLink.shutdownNow();io.shutdownNow();saves.shutdownNow();overlays.shutdownNow();if(uploads!=null)uploads.shutdownNow();
         try{if(cpuLock!=null&&cpuLock.isHeld())cpuLock.release();}catch(Exception ignored){}
         for(WifiManager.WifiLock l:new WifiManager.WifiLock[]{wifiLowLatency,wifiHighPerf})try{if(l!=null&&l.isHeld())l.release();}catch(Exception ignored){}
         super.onDestroy();

@@ -64,7 +64,7 @@ public class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
-        p=getSharedPreferences("settings",MODE_PRIVATE);
+        p=getSharedPreferences("settings",MODE_PRIVATE);PcLink.watch(this);
         migrateStableSettings();applyKeepAwake();requestPerms();registerDirectReceiver();drawHome();if(b==null)handleCallback(getIntent());
         if(p.getBoolean("auto_start_receiver",true))startDirect(false);
         checkUsbCamera();
@@ -237,6 +237,9 @@ public class MainActivity extends Activity {
             Button game=big("START GAME / SESSION",blue);game.setOnClickListener(v->startGameDialog());body.addView(game);
         }
 
+        if(PcLink.isPaired(this)&&PcLink.lastSync(this)>0){TextView pcBanner=txt("Set up from "+(PcLink.pcName(this).isEmpty()?"your PC":PcLink.pcName(this))+"  •  "+new SimpleDateFormat("h:mm a",Locale.US).format(new Date(PcLink.lastSync(this))),12,blue,false);pcBanner.setOnClickListener(v->drawSettings());body.addView(pcBanner,new LinearLayout.LayoutParams(-1,dp(30)));}
+        drawRosterPicker();
+
         sectionHeader("Quick controls");LinearLayout controls=cardBox();
         Button usbQuick=smallButton("USB-C WIRED IMPORT",green);usbQuick.setOnClickListener(v->startActivity(new Intent(this,UsbCameraActivity.class)));controls.addView(usbQuick);
         Button overlays=smallButton("PHOTO EDITOR",blue);overlays.setOnClickListener(v->{Intent i=new Intent(this,TouchTemplateEditorActivity.class);i.putExtra("photo_editor",true);startActivity(i);});controls.addView(overlays);
@@ -289,7 +292,7 @@ public class MainActivity extends Activity {
     int statusColor(String s){String x=s==null?"":s.toLowerCase(Locale.US);if(x.contains("error")||x.contains("rejected")||x.contains("failed"))return amber;if(x.contains("waiting")||x.contains("stopped")||x.contains("not ready")||x.contains("paused"))return muted;return green;}
 
     void startGameDialog(){
-        EditText name=input("Game / session name (optional)","");
+        EditText name=input("Game / session name (optional)",p.getString("next_session_name",""));
         new AlertDialog.Builder(this).setTitle("Start Game / Session").setMessage("The session name can become the Flickr album suffix.").setView(name).setNegativeButton("Cancel",null).setPositiveButton("Start",(d,w)->{
             String n=clean(name.getText().toString());SharedPreferences.Editor e=p.edit().putBoolean("session_active",true).putString("session_name",n).putLong("session_start",System.currentTimeMillis()).putInt("session_received",0).putInt("session_uploaded",0).putInt("session_albums",0).putBoolean("receiver_paused",false).putStringSet("current_session_uris",new HashSet<>()).putStringSet("session_album_names",new HashSet<>());e.remove("flickr_album_cache_base").remove("flickr_album_cache_id").remove("flickr_album_cache_title").remove("flickr_album_cache_count").apply();sendServiceCommand("resume_receiver");startDirect(false);drawHome();
         }).show();
@@ -298,6 +301,62 @@ public class MainActivity extends Activity {
     void endGame(){
         int received=p.getInt("session_received",0),uploaded=p.getInt("session_uploaded",0),albums=p.getInt("session_albums",0),pending=p.getStringSet("pending_uploads",Collections.emptySet()).size();String name=p.getString("session_name","");p.edit().putBoolean("session_active",false).putLong("session_end",System.currentTimeMillis()).putBoolean("receiver_paused",true).apply();sendServiceCommand("pause_receiver");
         new AlertDialog.Builder(this).setTitle("Session complete"+(name.isEmpty()?"":" — "+name)).setMessage("Received: "+received+"\nUploaded: "+uploaded+"\nAlbums: "+albums+"\nStill pending: "+pending).setPositiveButton("OK",(d,w)->drawHome()).show();
+    }
+
+    // ---------------------------------------------------------------- PC Link (0.9.1)
+
+    void drawPcLinkCard(){
+        sectionHeader("PC Link");LinearLayout card=cardBox();
+        boolean paired=PcLink.isPaired(this);
+        if(paired){
+            long last=PcLink.lastSync(this);
+            card.addView(txt("●  Linked to "+(PcLink.pcName(this).isEmpty()?"your PC":PcLink.pcName(this)),15,green,true));
+            card.addView(txt((last==0?"Not synced yet":"Last sync "+new SimpleDateFormat("MMM d, h:mm a",Locale.US).format(new Date(last)))+(PcLink.lastResult(this).isEmpty()?"":"  •  "+PcLink.lastResult(this)),12,muted,false));
+            card.addView(txt("Fill in settings, roster and game names on the PC. They sync both ways every 30 seconds while the phone is on your home Wi-Fi.",12,muted,false));
+            Button now=smallButton("SYNC NOW",blue);now.setOnClickListener(v->runPcSync());card.addView(now);
+            Button un=smallButton("UNLINK THIS PC",Color.rgb(70,80,90));un.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Unlink from the PC?").setMessage("Settings stay on the phone. You can link again any time.").setNegativeButton("Cancel",null).setPositiveButton("Unlink",(d,w)->{PcLink.unpair(this);drawSettings();}).show());card.addView(un);
+        }else{
+            card.addView(txt("Type settings on the PC instead of the phone. On the PC: Camera Auto Upload ▸ Phone Link ▸ Pair a phone, then enter the 6-digit code here. Both must be on the same Wi-Fi.",12,muted,false));
+            Button link=smallButton("LINK TO PC",blue);link.setOnClickListener(v->pairDialog());card.addView(link);
+        }
+        body.addView(card);
+    }
+
+    void pairDialog(){
+        EditText code=input("6-digit code from the PC","");code.setInputType(InputType.TYPE_CLASS_NUMBER);
+        new AlertDialog.Builder(this).setTitle("Link to your PC").setMessage("Enter the code shown in the PC app under Phone Link.").setView(code).setNegativeButton("Cancel",null).setPositiveButton("Link",(d,w)->{
+            String c=code.getText().toString();toast("Looking for the PC…");
+            new Thread(()->{
+                try{String r=PcLink.pair(this,c);runOnUiThread(()->{toast(r);drawSettings();});}
+                catch(Exception e){String m=e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();runOnUiThread(()->new AlertDialog.Builder(this).setTitle("Couldn't link").setMessage(m).setPositiveButton("OK",null).show());}
+            }).start();
+        }).show();
+    }
+
+    void runPcSync(){
+        toast("Syncing with the PC…");
+        new Thread(()->{
+            try{String r=PcLink.sync(this);runOnUiThread(()->{toast(r);drawSettings();});}
+            catch(Exception e){String m=e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();runOnUiThread(()->toast(m));}
+        }).start();
+    }
+
+    /** Roster from the PC: "2 | Name | QB" per line. Tap a number to set the player for the next cards. */
+    void drawRosterPicker(){
+        String roster=p.getString("roster_text","").trim();if(roster.isEmpty())return;
+        sectionHeader("Player for the next cards");LinearLayout card=cardBox();
+        LinearLayout row=null;int col=0;
+        for(String line:roster.split("\n")){
+            String[] f=line.split("\\|");if(f.length==0||f[0].trim().isEmpty())continue;
+            final String num=f[0].trim(),name=f.length>1?f[1].trim():"",pos=f.length>2?f[2].trim():"";
+            if(row==null||col==5){row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);card.addView(row,new LinearLayout.LayoutParams(-1,dp(52)));col=0;}
+            boolean sel=num.equals(p.getString("overlay_number",""));
+            Button b=smallButton(num,sel?blue:Color.rgb(38,50,62));b.setOnClickListener(v->{p.edit().putString("overlay_number",num).putString("overlay_player",name).putString("overlay_position",pos).apply();toast("#"+num+(name.isEmpty()?"":" "+name));drawHome();});
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(48),1);lp.setMargins(dp(2),0,dp(2),0);row.addView(b,lp);col++;
+        }
+        String cur=p.getString("overlay_number","");
+        if(!cur.isEmpty())card.addView(txt("#"+cur+"  "+p.getString("overlay_player","")+"  "+p.getString("overlay_position",""),12,muted,false));
+        body.addView(card);
     }
 
     void restartService(){try{stopService(new Intent(this,DirectTransferService.class));}catch(Exception ignored){}startDirect(false);}
@@ -385,6 +444,7 @@ public class MainActivity extends Activity {
         base("Settings","Settings");
         MultiCameraSupport.ensureDefaults(p);
         MultiCameraSupport.Profile cp=MultiCameraSupport.selected(p);
+        drawPcLinkCard();
         sectionHeader("Camera");
         LinearLayout camChoice=cardBox();
         camChoice.addView(statusRow("Selected camera",cp.displayName(),green));

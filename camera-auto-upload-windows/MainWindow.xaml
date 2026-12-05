@@ -73,8 +73,10 @@
                 </StackPanel>
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                     <Border Background="#171C22" BorderBrush="#303842" BorderThickness="1" CornerRadius="6" Padding="12,6" Margin="0,0,8,0">
-                        <TextBlock x:Name="VersionText" Text="WINDOWS v1.0.8" Foreground="#C9D3DD" FontSize="12" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="VersionText" Text="WINDOWS v1.0.9" Foreground="#C9D3DD" FontSize="12" FontWeight="SemiBold"/>
                     </Border>
+                    <Button x:Name="UpdateButton" Content="Update available" Click="Update_Click" MinWidth="140" Height="36" Background="#2E7D32" Margin="0,0,8,0" Visibility="Collapsed"/>
+                    <Button Content="Phone Link" Click="PhoneLink_Click" MinWidth="110" Height="36" Background="#1A73E8" Margin="0,0,8,0"/>
                     <Button Content="Settings" Click="Settings_Click" MinWidth="92" Height="36" Background="#1B222A"/>
                 </StackPanel>
             </Grid>
