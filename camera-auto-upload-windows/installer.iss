@@ -1,5 +1,5 @@
 #define MyAppName "Camera Auto Upload"
-#define MyAppVersion "1.0.10"
+#define MyAppVersion "1.0.11"
 #define MyAppPublisher "Camera Auto Upload"
 #define MyAppExeName "CameraAutoUpload.Windows.exe"
 

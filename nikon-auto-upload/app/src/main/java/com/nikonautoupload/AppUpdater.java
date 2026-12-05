@@ -83,7 +83,7 @@ final class AppUpdater {
         PackageInstaller pi=a.getPackageManager().getPackageInstaller();
         PackageInstaller.SessionParams params=new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
         params.setAppPackageName(a.getPackageName());
-        if(Build.VERSION.SDK_INT>=31)params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+        // 0.9.6: always show Android's own Install prompt. Asking for a silent update made some phones cancel it.
         int id=pi.createSession(params);
         try(PackageInstaller.Session session=pi.openSession(id)){
             try(InputStream in=new FileInputStream(apk);OutputStream out=session.openWrite("base.apk",0,apk.length())){byte[] b=new byte[64*1024];int n;while((n=in.read(b))!=-1)out.write(b,0,n);session.fsync(out);}

@@ -83,6 +83,7 @@ public partial class MainWindow : Window
         else if (!string.IsNullOrWhiteSpace(settings.WatchFolder)) Log("Tether folder not found, not watching: " + settings.WatchFolder);
         _ = CheckForUpdateAsync(false);
         Log($"Camera Auto Upload Windows {AppVersion} started");
+        if (Environment.GetCommandLineArgs().Length >= 0) Log("Updates: the button at the top right checks GitHub for new versions.");
         Title = $"Camera Auto Upload for Windows — v{AppVersion}";
         VersionText.Text = $"WINDOWS v{AppVersion}";
         FooterVersionText.Text = $"Camera Auto Upload for Windows  •  v{AppVersion}";
