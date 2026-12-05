@@ -160,21 +160,32 @@ public partial class MainWindow : Window
 
     // ---------------------------------------------------------------- In-app updates (1.0.9)
 
-    const string UpdateManifestUrl = "https://raw.githubusercontent.com/sBranha/Software-Updates/camera-auto-upload-updates/windows/latest.json";
+    // 1.0.12: GitHub's API serves files as they are now; raw.githubusercontent.com caches for ~5 minutes.
+    const string UpdateApi = "https://api.github.com/repos/sBranha/Software-Updates/contents/windows/";
+    const string UpdateManifestUrl = UpdateApi + "latest.json?ref=camera-auto-upload-updates";
+    const string UpdateInstallerUrl = UpdateApi + "CameraAutoUpload-Windows-Setup.exe?ref=camera-auto-upload-updates";
+
+    static HttpClient GitHubClient(TimeSpan timeout)
+    {
+        var h = new HttpClient { Timeout = timeout };
+        h.DefaultRequestHeaders.UserAgent.ParseAdd("CameraAutoUpload-Windows/" + AppVersion);
+        h.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github.raw");
+        return h;
+    }
     string? updateVersion, updateUrl, updateSha;
 
     async Task CheckForUpdateAsync(bool interactive)
     {
         try
         {
-            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
-            var json = await http.GetStringAsync(UpdateManifestUrl + "?t=" + DateTime.UtcNow.Ticks);
+            using var http = GitHubClient(TimeSpan.FromSeconds(20));
+            var json = await http.GetStringAsync(UpdateManifestUrl);
             using var doc = JsonDocument.Parse(json);
             var v = doc.RootElement.GetProperty("version").GetString() ?? "";
             if (Version.TryParse(v, out var remote) && Version.TryParse(AppVersion, out var mine) && remote > mine)
             {
                 updateVersion = v;
-                updateUrl = doc.RootElement.GetProperty("installer").GetString();
+                updateUrl = UpdateInstallerUrl;
                 updateSha = doc.RootElement.TryGetProperty("sha256", out var sh) ? sh.GetString() : null;
                 UpdateButton.Content = $"Update to {v}";
                 UpdateButton.Background = BrushFrom("#FF2E7D32");
@@ -193,9 +204,9 @@ public partial class MainWindow : Window
         {
             UpdateButton.IsEnabled = false; UpdateButton.Content = "Downloading…";
             var path = Path.Combine(Path.GetTempPath(), $"CameraAutoUpload-Setup-{updateVersion}.exe");
-            using (var http = new HttpClient { Timeout = TimeSpan.FromMinutes(10) })
+            using (var http = GitHubClient(TimeSpan.FromMinutes(10)))
             {
-                var bytes = await http.GetByteArrayAsync(updateUrl + "?t=" + DateTime.UtcNow.Ticks);
+                var bytes = await http.GetByteArrayAsync(updateUrl);
                 if (!string.IsNullOrEmpty(updateSha))
                 {
                     var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));

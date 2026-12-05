@@ -23,7 +23,10 @@ import java.util.Locale;
  * Never offered while a game session is running or the camera is connected.
  */
 final class AppUpdater {
-    static final String MANIFEST="https://raw.githubusercontent.com/sBranha/Software-Updates/camera-auto-upload-updates/android/latest.json";
+    // 0.9.8: GitHub's API serves the file as it is now; raw.githubusercontent.com caches for ~5 minutes.
+    static final String API="https://api.github.com/repos/sBranha/Software-Updates/contents/android/";
+    static final String MANIFEST=API+"latest.json?ref=camera-auto-upload-updates";
+    static final String APK=API+"CameraAutoUpload.apk?ref=camera-auto-upload-updates";
     static final String ACTION_INSTALL_STATUS="com.nikonautoupload.INSTALL_STATUS";
     private static final long CHECK_EVERY_MS=6*60*60*1000L;
 
@@ -52,9 +55,9 @@ final class AppUpdater {
         SharedPreferences s=store(c);
         long now=System.currentTimeMillis();
         if(!force&&now-s.getLong("checked",0)<CHECK_EVERY_MS)return availableVersion(c);
-        HttpURLConnection h=(HttpURLConnection)new URL(MANIFEST+"?t="+now).openConnection();
+        HttpURLConnection h=(HttpURLConnection)new URL(MANIFEST).openConnection();
         try{
-            h.setConnectTimeout(15000);h.setReadTimeout(20000);h.setUseCaches(false);
+            h.setConnectTimeout(15000);h.setReadTimeout(20000);h.setUseCaches(false);h.setRequestProperty("Accept","application/vnd.github.raw");
             if(h.getResponseCode()!=200)throw new IOException("Update server answered "+h.getResponseCode());
             JSONObject j=new JSONObject(readAll(h.getInputStream()));
             s.edit().putLong("checked",now).putString("name",j.optString("versionName","")).putLong("code",j.optLong("versionCode",0))
@@ -66,14 +69,14 @@ final class AppUpdater {
     /** Download, verify and open Android's install prompt. Call off the UI thread; UI calls are posted to the activity. */
     static void downloadAndInstall(Activity a) throws Exception {
         SharedPreferences s=store(a);
-        String url=s.getString("apk",""),sha=s.getString("sha256","");
-        if(url.isEmpty())throw new IOException("No update to install");
+        String url=APK,sha=s.getString("sha256","");
+        if(s.getString("apk","").isEmpty())throw new IOException("No update to install");
         File dir=new File(a.getCacheDir(),"updates");dir.mkdirs();
         File apk=new File(dir,"update.apk");
         MessageDigest md=MessageDigest.getInstance("SHA-256");
-        HttpURLConnection h=(HttpURLConnection)new URL(url+"?t="+System.currentTimeMillis()).openConnection();
+        HttpURLConnection h=(HttpURLConnection)new URL(url).openConnection();
         try{
-            h.setConnectTimeout(15000);h.setReadTimeout(60000);h.setUseCaches(false);
+            h.setConnectTimeout(15000);h.setReadTimeout(60000);h.setUseCaches(false);h.setRequestProperty("Accept","application/vnd.github.raw");
             if(h.getResponseCode()!=200)throw new IOException("Download failed ("+h.getResponseCode()+")");
             try(InputStream in=h.getInputStream();OutputStream out=new FileOutputStream(apk)){byte[] b=new byte[64*1024];int n;while((n=in.read(b))!=-1){out.write(b,0,n);md.update(b,0,n);}}
         }finally{h.disconnect();}
