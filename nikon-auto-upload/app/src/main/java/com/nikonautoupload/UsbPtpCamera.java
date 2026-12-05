@@ -64,6 +64,16 @@ public final class UsbPtpCamera implements Closeable {
     private static final int CONTAINER_DATA=2;
     private static final int CONTAINER_RESPONSE=3;
     private static final int RESPONSE_OK=0x2001;
+    private static final int RESPONSE_SESSION_ALREADY_OPEN=0x201E;
+
+    /** PTP class "Device Reset" request, then clear any halt on the bulk pipes. */
+    private static void resetPtp(UsbDeviceConnection c,UsbInterface f,UsbEndpoint in,UsbEndpoint out){
+        try{c.controlTransfer(0x21,0x66,0,f.getId(),null,0,3000);}catch(Exception ignored){}
+        for(UsbEndpoint ep:new UsbEndpoint[]{in,out}){
+            try{c.controlTransfer(0x02,0x01,0,ep.getAddress(),null,0,1000);}catch(Exception ignored){} // CLEAR_FEATURE(ENDPOINT_HALT)
+        }
+        try{Thread.sleep(300);}catch(InterruptedException ie){Thread.currentThread().interrupt();}
+    }
 
     private static final int OP_OPEN_SESSION=0x1002;
     private static final int OP_CLOSE_SESSION=0x1003;
@@ -121,8 +131,19 @@ public final class UsbPtpCamera implements Closeable {
 
         device=d; connection=c; ptpInterface=found; bulkIn=in; bulkOut=out; interruptIn=intr;
         transactionId=1; infoCache.clear(); rxPos=0; rxLen=0;
-        int response=executeNoDataWithTx(OP_OPEN_SESSION,0,1);
+        int response;
+        try{response=executeNoDataWithTx(OP_OPEN_SESSION,0,1);}
+        catch(IOException first){
+            // A camera left mid-transfer (unplugged, or woken from "upload priority") can have a stalled
+            // pipe or a stale session. Reset the PTP interface, clear both pipes, and try once more.
+            resetPtp(c,found,in,out);
+            rxPos=0; rxLen=0;
+            try{response=executeNoDataWithTx(OP_OPEN_SESSION,0,1);}
+            catch(IOException again){close();throw new IOException("Camera didn't answer when opening the USB session ("+again.getMessage()+")");}
+        }
+        if(response==RESPONSE_SESSION_ALREADY_OPEN)response=RESPONSE_OK;
         if(response!=RESPONSE_OK){close();throw new IOException("Camera rejected PTP OpenSession: 0x"+Integer.toHexString(response));}
+        transactionId=1; // OpenSession uses transaction 0; operations start at 1
         sessionOpen=true;
     }
 
@@ -295,7 +316,9 @@ public final class UsbPtpCamera implements Closeable {
      * packet, and a zero-length packet (sent when a container ends exactly on a packet boundary)
      * used to be mistaken for a dead camera. Buffering handles both.
      */
-    private final byte[] rx=new byte[512*1024];
+    // 0.9.2: 16 KB per USB read. Many phones' USB drivers refuse a single 512 KB read outright,
+    // which showed up as "USB read failed" before the camera could even open a session.
+    private final byte[] rx=new byte[16*1024];
     private int rxPos=0,rxLen=0;
 
     private int bulkRead(byte[] buffer,int offset,int len,int timeout) throws IOException {

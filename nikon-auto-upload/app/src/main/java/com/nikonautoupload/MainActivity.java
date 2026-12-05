@@ -305,7 +305,7 @@ public class MainActivity extends Activity {
         if(flickr&&p.getString("access_token","").isEmpty())return new Health("FLICKR NOT CONNECTED","Camera transfer still works. Tap the button above to connect Flickr.",amber);
         if(flickr&&!p.getString("cellular_state","").toLowerCase(Locale.US).contains("ready"))return new Health("GETTING READY","Waiting for the cellular Flickr path.",blue);
         if(isCameraConnected())return new Health("CAMERA CONNECTED","Ready to receive full-size JPEGs from the Z8.",green);
-        return new Health("READY — WAITING FOR CAMERA",MultiCameraSupport.waitingText(p),green);
+        return new Health("READY — WAITING FOR CAMERA","USB-C: plug the camera's top port into the phone, then turn the camera on. Not connecting? Turn the camera off and on again with the cable in.",green);
     }
 
     boolean isCameraConnected(){String ftp=p.getString("ftp_state","").toLowerCase(Locale.US);return ftp.contains("connected")||ftp.contains("logged")||ftp.contains("receiv")||ftp.contains("transfer")||ftp.contains("photo");}
