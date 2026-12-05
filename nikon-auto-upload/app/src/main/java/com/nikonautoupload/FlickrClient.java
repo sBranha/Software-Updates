@@ -161,7 +161,7 @@ public class FlickrClient {
             String[] tags={android.media.ExifInterface.TAG_DATETIME,android.media.ExifInterface.TAG_DATETIME_ORIGINAL,android.media.ExifInterface.TAG_DATETIME_DIGITIZED,
                 android.media.ExifInterface.TAG_MAKE,android.media.ExifInterface.TAG_MODEL,android.media.ExifInterface.TAG_ORIENTATION,android.media.ExifInterface.TAG_EXPOSURE_TIME,
                 android.media.ExifInterface.TAG_F_NUMBER,android.media.ExifInterface.TAG_ISO_SPEED_RATINGS,android.media.ExifInterface.TAG_FOCAL_LENGTH,
-                android.media.ExifInterface.TAG_LENS_MODEL,android.media.ExifInterface.TAG_ARTIST,android.media.ExifInterface.TAG_COPYRIGHT,android.media.ExifInterface.TAG_SUBSEC_TIME_ORIGINAL};
+                android.media.ExifInterface.TAG_ARTIST,android.media.ExifInterface.TAG_COPYRIGHT,android.media.ExifInterface.TAG_SUBSEC_TIME_ORIGINAL};
             for(String t:tags){String v=src.getAttribute(t);if(v!=null)dst.setAttribute(t,v);}
             dst.saveAttributes();
         }catch(Throwable ignored){}
