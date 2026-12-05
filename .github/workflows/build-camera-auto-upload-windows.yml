@@ -124,7 +124,8 @@ jobs:
           V="${{ steps.ver.outputs.version }}"
           SETUP="camera-auto-upload-windows/installer-output/CameraAutoUpload-Windows-Setup-$V.exe"
           cp "$SETUP" "$RUNNER_TEMP/setup.exe"
-          SHA=$(sha256sum "$RUNNER_TEMP/setup.exe" | cut -d' ' -f1)
+          # Read from stdin: on Windows, sha256sum escapes backslashes in the file name and prefixes the hash with "\".
+          SHA=$(sha256sum < "$RUNNER_TEMP/setup.exe" | cut -d' ' -f1 | tr -cd '0-9a-f')
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
           for i in 1 2 3; do
