@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 0.9.7: Android 15 draws apps under the status bar by default. Opt out so the header and the
+         settings cog sit below the clock and icons and are easy to tap. -->
+    <style name="Theme.NikonAutoUpload" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:statusBarColor">#080C10</item>
+        <item name="android:navigationBarColor">#080C10</item>
+        <item name="android:colorAccent">#2196F3</item>
+        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
+    </style>
+</resources>
