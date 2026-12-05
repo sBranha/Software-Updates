@@ -231,7 +231,9 @@ public sealed class PhoneLinkWindow : Window
                     $"Camera: {Fallback(Str(st, "camera"), "not connected")}\n" +
                     (st["sessionActive"]?.GetValue<bool>() == true ? $"Game: {Fallback(Str(st, "sessionName"), "session running")}\n" : "") +
                     $"Received {Num(st, "received")}   ·   Uploaded {Num(st, "uploaded")}   ·   Waiting {Num(st, "pending")}   ·   Failed {Num(st, "failed")}" +
-                    (album.Length > 0 ? $"\nAlbum: {album}  {Num(st, "albumCount")}/{link.GetInt("album_max_photos", 999)}" : "");
+                    (album.Length > 0 ? $"\nAlbum: {album}  {Num(st, "albumCount")}/{link.GetInt("album_max_photos", 999)}" : "") +
+                    (Str(st, "uploadSpeed").Length > 0 ? $"\nLast photo upload: {Str(st, "uploadSpeed")}" : "") +
+                    (Str(st, "speedTest").Length > 0 ? $"\nSpeed test: {Str(st, "speedTest")}" : "");
                 var events = Str(st, "events");
                 if (phoneLog.Text != events) phoneLog.Text = events;
             }

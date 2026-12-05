@@ -179,6 +179,7 @@ final class PcLink {
             .put("failed",p.getStringSet("failed_upload_uris",Collections.emptySet()).size())
             .put("album",p.getString("last_album_name","")).put("albumCount",p.getInt("last_album_count",0))
             .put("flickrConnected",!p.getString("access_token","").isEmpty())
+            .put("uploadSpeed",p.getString("last_upload_speed","")).put("speedTest",p.getString("speed_test_result",""))
             .put("events",p.getString("event_log",""));
     }
 

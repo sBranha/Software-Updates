@@ -260,6 +260,7 @@ public class MainActivity extends Activity {
         body.addView(hero);space(10);
 
         ConnectionStatusDashboard dashboard=new ConnectionStatusDashboard(this,p);body.addView(dashboard);space(10);
+        drawSpeedCard();space(10);
 
         Health h=health();TextView ready=txt(h.title,17,Color.WHITE,true);ready.setGravity(Gravity.CENTER);ready.setBackground(rounded(h.color,16,h.color,0));ready.setPadding(dp(12),0,dp(12),0);if(h.title.startsWith("FLICKR NOT CONNECTED")){ready.setText("TAP TO CONNECT FLICKR");ready.setOnClickListener(v->showFlickrConnect());}else if(h.title.startsWith("USB")){ready.setOnClickListener(v->startActivity(new Intent(this,UsbCameraActivity.class)));}body.addView(ready,new LinearLayout.LayoutParams(-1,dp(52)));
         TextView hd=txt(h.detail,12,muted,false);hd.setGravity(Gravity.CENTER);body.addView(hd,new LinearLayout.LayoutParams(-1,dp(42)));
@@ -397,6 +398,25 @@ public class MainActivity extends Activity {
         }
         String cur=p.getString("overlay_number","");
         if(!cur.isEmpty())card.addView(txt("#"+cur+"  "+p.getString("overlay_player","")+"  "+p.getString("overlay_position",""),12,muted,false));
+        body.addView(card);
+    }
+
+    // ---------------------------------------------------------------- Speed (0.9.5)
+
+    void drawSpeedCard(){
+        LinearLayout card=cardBox();
+        card.addView(txt("UPLOAD SPEED",13,blue,true));
+        String live=p.getString("last_upload_speed","");long liveAt=p.getLong("last_upload_speed_time",0);
+        card.addView(txt(live.isEmpty()?"Last photo: no uploads timed yet":"Last photo: "+live+"  •  "+new SimpleDateFormat("h:mm a",Locale.US).format(new Date(liveAt)),14,white,true));
+        String test=p.getString("speed_test_result","");long testAt=p.getLong("speed_test_time",0);
+        if(!test.isEmpty())card.addView(txt("Speed test "+new SimpleDateFormat("h:mm a",Locale.US).format(new Date(testAt))+":  "+test,12,muted,false));
+        Button run=smallButton("TEST SPEED",blue);
+        run.setOnClickListener(v->{
+            run.setEnabled(false);run.setText("TESTING… (ABOUT 15 SECONDS)");
+            new Thread(()->{SpeedTest.Result r=SpeedTest.run(this);runOnUiThread(()->{toast(r.summary());drawHome();});}).start();
+        });
+        card.addView(run);
+        card.addView(txt("Tests the same connection the app uploads with: Wi-Fi when it has internet, otherwise 5G/LTE. Uses up to about 50 MB on 5G.",11,muted,false));
         body.addView(card);
     }
 

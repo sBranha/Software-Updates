@@ -111,7 +111,7 @@ public class FlickrClient {
             c.setDoOutput(true);c.setRequestMethod("POST");c.setUseCaches(false);
             c.setRequestProperty("Content-Type","multipart/form-data; boundary="+boundary);c.setConnectTimeout(20000);c.setReadTimeout(180000);
             if(fileSize>0)c.setFixedLengthStreamingMode(head.size()+fileSize+tail.length);else c.setChunkedStreamingMode(64*1024);
-            long sent=0;
+            long sent=0;long started=android.os.SystemClock.elapsedRealtime();
             try(OutputStream out=new BufferedOutputStream(c.getOutputStream(),64*1024)){
                 head.writeTo(out);
                 try(InputStream in=ctx.getContentResolver().openInputStream(src)){if(in==null)throw new FileNotFoundException("Could not open photo");byte[] buf=new byte[64*1024];int n;while((n=in.read(buf))!=-1){out.write(buf,0,n);sent+=n;}}
@@ -119,6 +119,7 @@ public class FlickrClient {
                 out.write(tail);
             }
             int code=c.getResponseCode();String body=read(c);
+            SpeedTest.recordUpload(ctx,sent,android.os.SystemClock.elapsedRealtime()-started,network==null?"network":SpeedTest.labelFor(ctx,network));
             if(code==429||code>=500)throw new IOException("Flickr is busy (HTTP "+code+")");
             if(code/100!=2||!body.contains("stat=\"ok\""))throw apiError("Flickr upload failed",body,true);
             String photoId=firstTagText(body,"photoid");if(photoId.isEmpty())throw new IOException("Flickr uploaded the photo but did not return a photo id.");

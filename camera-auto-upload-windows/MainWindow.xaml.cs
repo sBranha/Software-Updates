@@ -85,6 +85,7 @@ public partial class MainWindow : Window
         Log($"Camera Auto Upload Windows {AppVersion} started");
         Title = $"Camera Auto Upload for Windows — v{AppVersion}";
         VersionText.Text = $"WINDOWS v{AppVersion}";
+        FooterVersionText.Text = $"Camera Auto Upload for Windows  •  v{AppVersion}";
     }
 
     void LoadSavedLayout()
