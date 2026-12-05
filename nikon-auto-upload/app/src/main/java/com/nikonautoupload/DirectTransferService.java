@@ -236,6 +236,16 @@ public class DirectTransferService extends Service implements SimpleFtpServer.Li
      * reaches the internet is used. The camera's own Wi-Fi never passes that check.
      */
     private Network uploadNetwork(){
+        // 0.9.4: Wi-Fi that really reaches the internet (home, hotel, venue) is usually far faster than
+        // cellular, so use it first. Camera hotspot Wi-Fi has no internet ("not validated") and is skipped.
+        if(cm!=null&&p.getBoolean("allow_wifi_uploads",true)){
+            try{
+                for(Network n:cm.getAllNetworks()){
+                    NetworkCapabilities c=cm.getNetworkCapabilities(n);
+                    if(c!=null&&c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)&&hasValidatedInternet(n))return n;
+                }
+            }catch(Exception ignored){}
+        }
         Network cell=cellularNetwork;if(cell!=null)return cell;
         if(cm==null||!p.getBoolean("allow_wifi_uploads",true))return null;
         try{
