@@ -69,6 +69,8 @@ public class MainActivity extends Activity {
         if(p.getBoolean("auto_start_receiver",true))startDirect(false);
         checkUsbCamera();
         if(b==null)askForUnrestrictedBattery(false);
+        if(AppUpdater.ACTION_INSTALL_STATUS.equals(getIntent().getAction()))showInstallStatus(getIntent());
+        checkForUpdate(false);
     }
 
     /** With the screen off, Android's battery saver can pause the app; ask to be left alone. */
@@ -103,7 +105,42 @@ public class MainActivity extends Activity {
         e.apply();
     }
 
-    @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);handleCallback(i);}
+    @Override protected void onNewIntent(Intent i){super.onNewIntent(i);if(AppUpdater.ACTION_INSTALL_STATUS.equals(i.getAction())){showInstallStatus(i);return;}setIntent(i);handleCallback(i);}
+
+    // ---------------------------------------------------------------- In-app updates (0.9.1)
+
+    void showInstallStatus(Intent i){String m=AppUpdater.onInstallStatus(this,i);if(m!=null)toast(m);}
+
+    void checkForUpdate(boolean interactive){
+        new Thread(()->{
+            try{
+                String v=AppUpdater.check(this,interactive);
+                runOnUiThread(()->{
+                    if(!v.isEmpty()){if(interactive)installUpdate();else drawHomeIfShowing();}
+                    else if(interactive)toast("You have the latest version");
+                });
+            }catch(Exception e){if(interactive)runOnUiThread(()->toast("Couldn't check for updates: "+e.getMessage()));}
+        }).start();
+    }
+
+    void drawHomeIfShowing(){if(nav!=null&&body!=null&&currentScreen.equals("Home"))drawHome();}
+
+    void installUpdate(){
+        String v=AppUpdater.availableVersion(this);if(v.isEmpty()){toast("You have the latest version");return;}
+        String busy=AppUpdater.busyReason(this);
+        if(!busy.isEmpty()){new AlertDialog.Builder(this).setTitle("Update "+v+" is ready").setMessage(busy).setPositiveButton("OK",null).show();return;}
+        if(!AppUpdater.canInstall(this)){
+            new AlertDialog.Builder(this).setTitle("Allow updates").setMessage("Android asks once: allow Camera Auto Upload to install its own updates. Turn on \"Allow from this source\", then come back and tap Update again.")
+                .setNegativeButton("Cancel",null).setPositiveButton("Open setting",(d,w)->{try{startActivity(AppUpdater.allowInstallsIntent(this));}catch(Exception e){toast("Open Settings ▸ Apps ▸ Special access ▸ Install unknown apps");}}).show();
+            return;
+        }
+        int waiting=p.getStringSet("pending_uploads",Collections.emptySet()).size();
+        new AlertDialog.Builder(this).setTitle("Install update "+v+"?").setMessage("The app closes for a moment and updates. Your settings, Flickr sign-in and photos are kept."+(waiting>0?"\n\n"+waiting+" photos waiting to upload will continue after the update.":""))
+            .setNegativeButton("Later",null).setPositiveButton("Update",(d,w)->{
+                toast("Downloading update "+v+"…");
+                new Thread(()->{try{AppUpdater.downloadAndInstall(this);}catch(Exception e){runOnUiThread(()->toast("Update failed: "+e.getMessage()));}}).start();
+            }).show();
+    }
     @Override protected void onResume(){super.onResume();applyKeepAwake();checkUsbCamera();if(status!=null)refreshLiveViews(null);}
     @Override protected void onStop(){super.onStop();if(!isChangingConfigurations()&&p.getBoolean("auto_clear_completed",true))p.edit().remove("completed_upload_log").remove("event_log").apply();}
     @Override protected void onDestroy(){if(receiverRegistered)unregisterReceiver(directReceiver);super.onDestroy();}
@@ -171,7 +208,9 @@ public class MainActivity extends Activity {
         catch(Exception e){return "Version unknown";}
     }
 
+    String currentScreen="";
     void base(String title,String active){
+        currentScreen=active==null?"":active;
         root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(bg);root.setPadding(dp(14),dp(6),dp(14),dp(10));
 
         LinearLayout header=new LinearLayout(this);header.setOrientation(LinearLayout.HORIZONTAL);header.setGravity(Gravity.CENTER_VERTICAL);header.setPadding(dp(4),dp(6),dp(4),dp(8));
@@ -239,6 +278,8 @@ public class MainActivity extends Activity {
 
         if(PcLink.isPaired(this)&&PcLink.lastSync(this)>0){TextView pcBanner=txt("Set up from "+(PcLink.pcName(this).isEmpty()?"your PC":PcLink.pcName(this))+"  •  "+new SimpleDateFormat("h:mm a",Locale.US).format(new Date(PcLink.lastSync(this))),12,blue,false);pcBanner.setOnClickListener(v->drawSettings());body.addView(pcBanner,new LinearLayout.LayoutParams(-1,dp(30)));}
         drawRosterPicker();
+        String newVersion=AppUpdater.availableVersion(this);
+        if(!newVersion.isEmpty()){Button up=big("UPDATE AVAILABLE — "+newVersion,green);up.setOnClickListener(v->installUpdate());body.addView(up);}
 
         sectionHeader("Quick controls");LinearLayout controls=cardBox();
         Button usbQuick=smallButton("USB-C WIRED IMPORT",green);usbQuick.setOnClickListener(v->startActivity(new Intent(this,UsbCameraActivity.class)));controls.addView(usbQuick);
@@ -445,6 +486,7 @@ public class MainActivity extends Activity {
         MultiCameraSupport.ensureDefaults(p);
         MultiCameraSupport.Profile cp=MultiCameraSupport.selected(p);
         drawPcLinkCard();
+        sectionHeader("App updates");LinearLayout upd=cardBox();upd.addView(txt(appVersion(),14,white,true));String nv=AppUpdater.availableVersion(this);upd.addView(txt(nv.isEmpty()?"Updates install on top of this version and keep your settings.":"Version "+nv+" is ready to install.",12,nv.isEmpty()?muted:green,false));Button chk=smallButton(nv.isEmpty()?"CHECK FOR UPDATES":"INSTALL "+nv,nv.isEmpty()?blue:green);chk.setOnClickListener(v->{if(AppUpdater.availableVersion(this).isEmpty())checkForUpdate(true);else installUpdate();});upd.addView(chk);body.addView(upd);
         sectionHeader("Camera");
         LinearLayout camChoice=cardBox();
         camChoice.addView(statusRow("Selected camera",cp.displayName(),green));
