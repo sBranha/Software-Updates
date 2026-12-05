@@ -77,23 +77,75 @@ jobs:
             signing-tools/
           if-no-files-found: error
 
-      - name: Commit unsigned APK to the branch (outside the build paths, so no rebuild loop)
+      - name: Sign APK (permanent key when the ANDROID_SIGNING_KEY secret exists, else a throwaway TEST key)
+        id: sign
+        shell: bash
+        env:
+          SIGNING_KEY: ${{ secrets.ANDROID_SIGNING_KEY }}
+        run: |
+          set -e
+          BT="$ANDROID_HOME/build-tools/35.0.0"
+          NAME="${{ steps.ver.outputs.name }}"
+          "$BT/zipalign" -f -p 4 "CameraAutoUpload-$NAME-unsigned.apk" aligned.apk
+          if [ -n "$SIGNING_KEY" ]; then
+            # Secret format: <password>:<base64 PKCS12 keystore>
+            PW="${SIGNING_KEY%%:*}"
+            printf '%s' "${SIGNING_KEY#*:}" | base64 -d > release.p12
+            OUT="CameraAutoUpload-$NAME.apk"
+            "$BT/apksigner" sign --ks release.p12 --ks-type PKCS12 --ks-pass "pass:$PW" --key-pass "pass:$PW" --ks-key-alias cameraautoupload --out "$OUT" aligned.apk
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::ANDROID_SIGNING_KEY secret not set: building a TEST APK that cannot update an existing install"
+            keytool -genkeypair -keystore test.jks -storepass testtest -keypass testtest -alias test \
+              -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=Camera Auto Upload TEST build"
+            OUT="CameraAutoUpload-$NAME-TEST.apk"
+            "$BT/apksigner" sign --ks test.jks --ks-pass pass:testtest --ks-key-alias test --out "$OUT" aligned.apk
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          fi
+          "$BT/apksigner" verify -v "$OUT"
+          rm -f release.p12 test.jks aligned.apk *.idsig
+          echo "apk=$OUT" >> "$GITHUB_OUTPUT"
+          echo "sha256=$(sha256sum "$OUT" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: CameraAutoUpload-${{ steps.ver.outputs.name }}-INSTALL
+          path: ${{ steps.sign.outputs.apk }}
+          if-no-files-found: error
+
+      - name: Commit APK to the branch (outside the build paths, so no rebuild loop)
         if: startsWith(github.ref_name, 'claude/nikon-')
         shell: bash
         run: |
           mkdir -p nikon-auto-upload-dist
-          cp "CameraAutoUpload-${{ steps.ver.outputs.name }}-unsigned.apk" nikon-auto-upload-dist/
-          # Installable TEST build: signed with a throwaway key generated on this runner.
-          # This is NOT the owner's release key, so it cannot update an install signed with that key.
-          keytool -genkeypair -keystore test.jks -storepass testtest -keypass testtest -alias test \
-            -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=Camera Auto Upload TEST build"
-          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -f -p 4 "CameraAutoUpload-${{ steps.ver.outputs.name }}-unsigned.apk" aligned.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks test.jks --ks-pass pass:testtest --ks-key-alias test \
-            --out "nikon-auto-upload-dist/CameraAutoUpload-${{ steps.ver.outputs.name }}-TEST.apk" aligned.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify -v "nikon-auto-upload-dist/CameraAutoUpload-${{ steps.ver.outputs.name }}-TEST.apk"
-          rm -f test.jks aligned.apk nikon-auto-upload-dist/*.idsig
+          cp "CameraAutoUpload-${{ steps.ver.outputs.name }}-unsigned.apk" "${{ steps.sign.outputs.apk }}" nikon-auto-upload-dist/
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f nikon-auto-upload-dist/
-          git commit -m "Add unsigned APK ${{ steps.ver.outputs.name }} [skip ci]" || exit 0
-          git push origin HEAD:${{ github.ref_name }}
+          git commit -m "Add APK ${{ steps.ver.outputs.name }} [skip ci]" || exit 0
+          for i in 1 2 3; do git pull --rebase origin "${{ github.ref_name }}" && git push origin HEAD:${{ github.ref_name }} && break; sleep 5; done
+
+      - name: Publish update for the in-app updater (permanently signed builds only)
+        if: steps.sign.outputs.release == 'true' && startsWith(github.ref_name, 'claude/nikon-')
+        shell: bash
+        run: |
+          set -e
+          NAME="${{ steps.ver.outputs.name }}"; CODE="${{ steps.ver.outputs.code }}"; APK="${{ steps.sign.outputs.apk }}"
+          cp "$APK" /tmp/app.apk
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3; do
+            rm -rf /tmp/upd && mkdir -p /tmp/upd && cd /tmp/upd
+            git init -q && git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+            if git fetch -q --depth 1 origin camera-auto-upload-updates; then git checkout -q -B camera-auto-upload-updates FETCH_HEAD; else git checkout -q --orphan camera-auto-upload-updates; fi
+            mkdir -p android
+            rm -f android/*.apk
+            cp /tmp/app.apk "android/CameraAutoUpload.apk"
+            printf '{"versionName":"%s","versionCode":%s,"apk":"https://raw.githubusercontent.com/${{ github.repository }}/camera-auto-upload-updates/android/CameraAutoUpload.apk","sha256":"%s","branch":"${{ github.ref_name }}","builtAt":"%s"}\n' \
+              "$NAME" "$CODE" "${{ steps.sign.outputs.sha256 }}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > android/latest.json
+            printf '# Camera Auto Upload updates\n\nDownload links the apps check for new versions. Built automatically; do not edit.\n' > README.md
+            git add -A && (git commit -q -m "Android $NAME (build $CODE)" || true)
+            git push -q origin HEAD:camera-auto-upload-updates && break
+            sleep 5
+          done

@@ -30,6 +30,8 @@ final class UsbTether {
     static final String ACTION_PERMISSION="com.nikonautoupload.USB_TETHER_PERMISSION";
     private static final int NIKON_VENDOR_ID=0x04B0;
     private static final long POLL_MS=1000;
+    /** While photos are queued, re-list the card only this often: the camera's own events cover a burst. */
+    private static final long BUSY_POLL_MS=10000;
 
     private final Context ctx;
     private final SharedPreferences p;
@@ -152,7 +154,7 @@ final class UsbTether {
             }catch(Exception e){
                 if(worker!=self)break;
                 openFailures++;
-                setState("USB-C camera not responding — retrying ("+shortMsg(e)+")");
+                setState("USB-C camera not responding — turn the camera off and back on with the cable plugged in ("+shortMsg(e)+")");
                 if(openFailures==1||openFailures%10==0)host.onTetherEvent("USB-C camera: "+shortMsg(e));
             }finally{
                 if(ptp==camera)ptp=null;
@@ -191,8 +193,14 @@ final class UsbTether {
                 if(ev!=null)nextPoll=0; // any event (capture complete, store change) -> re-list right away
             }
             long now=SystemClock.elapsedRealtime();
+            if(!queue.isEmpty()){
+                // Mid-burst: don't stop the downloads to re-list thousands of handles every second,
+                // but still catch an ObjectAdded event without waiting for the queue to drain.
+                int[] ev=camera.readEvent(1);
+                if(ev!=null&&(ev[0]==UsbPtpCamera.EVENT_OBJECT_ADDED)&&ev[1]!=0&&seen.add(ev[1]))queue.add(ev[1]);
+            }
             if(now>=nextPoll){
-                nextPoll=now+POLL_MS;
+                nextPoll=now+(queue.isEmpty()?POLL_MS:BUSY_POLL_MS);
                 ArrayList<Integer> fresh=new ArrayList<>();
                 for(int h:camera.listHandles())if(seen.add(h))fresh.add(h);
                 Collections.sort(fresh,Integer::compareUnsigned); // oldest shot first
@@ -264,15 +272,30 @@ final class UsbTether {
         return false;
     }
 
-    private boolean wasImported(UsbPtpCamera.PhotoObject x){Set<String>s=p.getStringSet("usb_imported_signatures",Collections.emptySet());return s.contains(x.signature())||s.contains(x.legacySignature());}
+    /** Kept in its own small file (0.9.1) so the main settings file is not rewritten in full for every photo. */
+    private SharedPreferences importedStore(){return importedStore(ctx,p);}
+    static SharedPreferences importedStore(Context ctx,SharedPreferences p){
+        SharedPreferences s=ctx.getSharedPreferences("nau_usb_imported",Context.MODE_PRIVATE);
+        if(p.contains("usb_imported_signatures")){
+            synchronized(MARK_LOCK){
+                if(p.contains("usb_imported_signatures")){
+                    s.edit().putStringSet("usb_imported_signatures",new HashSet<>(p.getStringSet("usb_imported_signatures",Collections.emptySet()))).commit();
+                    p.edit().remove("usb_imported_signatures").apply();
+                }
+            }
+        }
+        return s;
+    }
+    private boolean wasImported(UsbPtpCamera.PhotoObject x){Set<String>s=importedStore().getStringSet("usb_imported_signatures",Collections.emptySet());return s.contains(x.signature())||s.contains(x.legacySignature());}
     private static final Object MARK_LOCK=new Object();
     private void markImported(UsbPtpCamera.PhotoObject x){
         synchronized(MARK_LOCK){
-            Set<String>s=new LinkedHashSet<>(p.getStringSet("usb_imported_signatures",Collections.emptySet()));
+            SharedPreferences store=importedStore();
+            Set<String>s=new LinkedHashSet<>(store.getStringSet("usb_imported_signatures",Collections.emptySet()));
             s.add(x.signature());
             // Keep the list bounded for long seasons of shooting.
             if(s.size()>20000){Iterator<String> it=s.iterator();while(s.size()>15000&&it.hasNext()){it.next();it.remove();}}
-            p.edit().putStringSet("usb_imported_signatures",s).apply();
+            store.edit().putStringSet("usb_imported_signatures",s).apply();
         }
     }
 

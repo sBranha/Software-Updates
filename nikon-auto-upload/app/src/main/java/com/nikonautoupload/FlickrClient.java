@@ -98,9 +98,12 @@ public class FlickrClient {
         ByteArrayOutputStream head=new ByteArrayOutputStream();
         for(Map.Entry<String,String> e:m.entrySet())writeField(head,boundary,e.getKey(),e.getValue());
         String filename=getName(uri).replace("\"","").replace("\r","").replace("\n","");
+        File resized=resizedCopy(uri);
+        try{
+        Uri src=resized==null?uri:Uri.fromFile(resized);
         head.write(("--"+boundary+"\r\nContent-Disposition: form-data; name=\"photo\"; filename=\""+filename+"\"\r\nContent-Type: image/jpeg\r\n\r\n").getBytes(StandardCharsets.UTF_8));
         byte[] tail=("\r\n--"+boundary+"--\r\n").getBytes(StandardCharsets.UTF_8);
-        long fileSize=contentLength(uri);
+        long fileSize=resized!=null?resized.length():contentLength(uri);
 
         URL url=new URL(UPLOAD);
         HttpURLConnection c=(HttpURLConnection)(network==null?url.openConnection():network.openConnection(url));
@@ -111,7 +114,7 @@ public class FlickrClient {
             long sent=0;
             try(OutputStream out=new BufferedOutputStream(c.getOutputStream(),64*1024)){
                 head.writeTo(out);
-                try(InputStream in=ctx.getContentResolver().openInputStream(uri)){if(in==null)throw new FileNotFoundException("Could not open photo");byte[] buf=new byte[64*1024];int n;while((n=in.read(buf))!=-1){out.write(buf,0,n);sent+=n;}}
+                try(InputStream in=ctx.getContentResolver().openInputStream(src)){if(in==null)throw new FileNotFoundException("Could not open photo");byte[] buf=new byte[64*1024];int n;while((n=in.read(buf))!=-1){out.write(buf,0,n);sent+=n;}}
                 if(fileSize>0&&sent!=fileSize)throw new IOException("Photo changed size while uploading");
                 out.write(tail);
             }
@@ -121,6 +124,47 @@ public class FlickrClient {
             String photoId=firstTagText(body,"photoid");if(photoId.isEmpty())throw new IOException("Flickr uploaded the photo but did not return a photo id.");
             return photoId;
         }finally{c.disconnect();}
+        }finally{if(resized!=null)resized.delete();}
+    }
+
+    /**
+     * Flickr upload size: 0 = original (default, full size). Otherwise the long side in pixels;
+     * a smaller JPEG copy is made just for the upload and deleted after. The phone keeps the original.
+     */
+    private File resizedCopy(Uri uri){
+        int target=p.getInt("flickr_upload_long_side",0);
+        if(target<=0)return null;
+        File out=null;
+        try{
+            android.graphics.BitmapFactory.Options o=new android.graphics.BitmapFactory.Options();o.inJustDecodeBounds=true;
+            try(InputStream in=ctx.getContentResolver().openInputStream(uri)){android.graphics.BitmapFactory.decodeStream(in,null,o);}
+            int w=o.outWidth,h=o.outHeight;if(w<=0||h<=0||Math.max(w,h)<=target)return null;
+            int sample=1;while(Math.max(w,h)/(sample*2)>=target)sample*=2;
+            android.graphics.BitmapFactory.Options d=new android.graphics.BitmapFactory.Options();d.inSampleSize=sample;
+            android.graphics.Bitmap bmp;
+            try(InputStream in=ctx.getContentResolver().openInputStream(uri)){bmp=android.graphics.BitmapFactory.decodeStream(in,null,d);}
+            if(bmp==null)return null;
+            float scale=(float)target/Math.max(bmp.getWidth(),bmp.getHeight());
+            if(scale<1f){android.graphics.Bitmap sc=android.graphics.Bitmap.createScaledBitmap(bmp,Math.round(bmp.getWidth()*scale),Math.round(bmp.getHeight()*scale),true);if(sc!=bmp)bmp.recycle();bmp=sc;}
+            out=File.createTempFile("flickr_",".jpg",ctx.getCacheDir());
+            try(OutputStream os=new FileOutputStream(out)){bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG,92,os);}
+            bmp.recycle();
+            copyExif(uri,out);
+            return out;
+        }catch(Throwable t){if(out!=null)out.delete();return null;} // fall back to the original
+    }
+
+    private void copyExif(Uri from,File to){
+        try(InputStream in=ctx.getContentResolver().openInputStream(from)){
+            if(in==null)return;
+            android.media.ExifInterface src=new android.media.ExifInterface(in),dst=new android.media.ExifInterface(to.getAbsolutePath());
+            String[] tags={android.media.ExifInterface.TAG_DATETIME,android.media.ExifInterface.TAG_DATETIME_ORIGINAL,android.media.ExifInterface.TAG_DATETIME_DIGITIZED,
+                android.media.ExifInterface.TAG_MAKE,android.media.ExifInterface.TAG_MODEL,android.media.ExifInterface.TAG_ORIENTATION,android.media.ExifInterface.TAG_EXPOSURE_TIME,
+                android.media.ExifInterface.TAG_F_NUMBER,android.media.ExifInterface.TAG_ISO_SPEED_RATINGS,android.media.ExifInterface.TAG_FOCAL_LENGTH,
+                android.media.ExifInterface.TAG_LENS_MODEL,android.media.ExifInterface.TAG_ARTIST,android.media.ExifInterface.TAG_COPYRIGHT,android.media.ExifInterface.TAG_SUBSEC_TIME_ORIGINAL};
+            for(String t:tags){String v=src.getAttribute(t);if(v!=null)dst.setAttribute(t,v);}
+            dst.saveAttributes();
+        }catch(Throwable ignored){}
     }
 
     /** Confirm Flickr can read the uploaded photo before the app marks it complete. */
@@ -133,8 +177,12 @@ public class FlickrClient {
         String base=new SimpleDateFormat("M-d-yy",Locale.US).format(new Date(when));String s=suffix==null?"":suffix.trim();if(!s.isEmpty())base+=" "+s;return base;
     }
 
+    /** Album N for a base: "12-4-26 Friday Football 2", or "12-4-26 Album 2" when there is no name. */
+    public static String albumTitle(String base,int n){return base.indexOf(' ')>=0?base+" "+n:base+" Album "+n;}
+
     /**
-     * Add to M-d-yy, then M-d-yy-2, -3, etc. Flickr's stat="ok" on addPhoto/create is the
+     * 0.9.1: "M-d-yy Name 1", "M-d-yy Name 2", … (999 photos each). Albums made by older
+     * versions ("M-d-yy Name" and "M-d-yy Name-2") are still recognised so numbering continues. Flickr's stat="ok" on addPhoto/create is the
      * membership confirmation; "already in album" (code 3) counts as success so a retry after
      * a lost response never fails. Serialized so parallel uploads can't create twin albums.
      */
@@ -148,9 +196,9 @@ public class FlickrClient {
                 catch(FlickrApiException stale){clearAlbumCache();}
             }
             AlbumInfo latest=findLatestAlbum(baseTitle,network);
-            if(latest==null){AlbumResult r=createAlbum(baseTitle,photoId,network);cacheAlbum(baseTitle,r.id,r.title,r.count);return r;}
+            if(latest==null){AlbumResult r=createAlbum(albumTitle(baseTitle,1),photoId,network);cacheAlbum(baseTitle,r.id,r.title,r.count);return r;}
             int idx=rolloverIndex(baseTitle,latest.title);
-            if(latest.photos>=maxPhotos){String title=baseTitle+"-"+(idx+1);AlbumResult r=createAlbum(title,photoId,network);cacheAlbum(baseTitle,r.id,r.title,r.count);return r;}
+            if(latest.photos>=maxPhotos){String title=albumTitle(baseTitle,idx+1);AlbumResult r=createAlbum(title,photoId,network);cacheAlbum(baseTitle,r.id,r.title,r.count);return r;}
             boolean added=addPhotoToAlbum(latest.id,photoId,network);
             AlbumResult r=new AlbumResult(latest.id,latest.title,latest.photos+(added?1:0));cacheAlbum(baseTitle,r.id,r.title,r.count);return r;
         }
@@ -167,7 +215,14 @@ public class FlickrClient {
         }
         return best;
     }
-    private int rolloverIndex(String base,String title){if(title==null)return 0;if(title.equals(base))return 1;String prefix=base+"-";if(!title.startsWith(prefix))return 0;try{int n=Integer.parseInt(title.substring(prefix.length()));return n>=2?n:0;}catch(Exception e){return 0;}}
+    private int rolloverIndex(String base,String title){
+        if(title==null)return 0;
+        if(title.equals(base))return 1;                                   // pre-0.9.1 first album
+        int legacy=numberAfter(title,base+"-");if(legacy>=2)return legacy; // pre-0.9.1 "-2", "-3"
+        int n=numberAfter(title,base.indexOf(' ')>=0?base+" ":base+" Album ");
+        return n>=1?n:0;
+    }
+    private static int numberAfter(String title,String prefix){if(!title.startsWith(prefix))return 0;try{return Integer.parseInt(title.substring(prefix.length()).trim());}catch(Exception e){return 0;}}
     private AlbumResult createAlbum(String title,String photoId,Network network) throws Exception {Map<String,String>a=new LinkedHashMap<>();a.put("title",title);a.put("description","Created automatically by Nikon Auto Upload");a.put("primary_photo_id",photoId);String body=rest("flickr.photosets.create",a,network);String id=firstAttribute(body,"photoset","id");if(id.isEmpty())throw new IOException("Flickr created an album but did not return its id.");return new AlbumResult(id,title,1);}
 
     /** @return true if newly added, false if Flickr says it was already in the album. */

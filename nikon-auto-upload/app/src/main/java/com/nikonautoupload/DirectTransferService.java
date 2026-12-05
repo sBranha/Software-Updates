@@ -86,7 +86,8 @@ public class DirectTransferService extends Service implements SimpleFtpServer.Li
     @Override public void onCreate(){
         super.onCreate();p=getSharedPreferences("settings",MODE_PRIVATE);migrateStableSettings();MultiCameraSupport.ensureDefaults(p);createChannel();cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
         startForeground(NOTE_MAIN,mainNotification("Camera FTP receiver is starting"));
-        uploadWorkers=Math.max(1,Math.min(4,p.getInt("upload_parallel",3)));
+        // 0.9.1: exact shot order (1, 2, 3…) uploads one photo at a time; "faster" runs several.
+        uploadWorkers=p.getBoolean("upload_exact_order",true)?1:Math.max(1,Math.min(4,p.getInt("upload_parallel",3)));
         uploads=Executors.newFixedThreadPool(uploadWorkers,named("NAU-upload"));
         PowerManager pm=(PowerManager)getSystemService(POWER_SERVICE);
         cpuLock=pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"NikonAutoUpload:transfer");cpuLock.setReferenceCounted(false);
@@ -160,6 +161,8 @@ public class DirectTransferService extends Service implements SimpleFtpServer.Li
         if(!p.contains("receiver_paused"))e.putBoolean("receiver_paused",false);
         if(!p.contains("upload_parallel"))e.putInt("upload_parallel",3);
         if(!p.contains("allow_wifi_uploads"))e.putBoolean("allow_wifi_uploads",true);
+        if(!p.contains("upload_exact_order"))e.putBoolean("upload_exact_order",true);
+        if(!p.contains("flickr_upload_long_side"))e.putInt("flickr_upload_long_side",0);
         e.apply();
     }
 
@@ -286,9 +289,10 @@ public class DirectTransferService extends Service implements SimpleFtpServer.Li
             boolean send=flickrEnabled()&&isFlickrUploadable(originalName);
             boolean overlayOn=OverlayProcessor.isActiveFor(p,originalName);
             boolean queueOriginal=send&&(!overlayOn||OverlayProcessor.wantsOriginal(p));
-            String albumBase=FlickrClient.albumBaseTitle(receivedAt,effectiveSuffix());
-            if(queueOriginal){addPending(uriText);queueAlbumBase(uriText,albumBase);}else addToSet("phone_only_uris",uriText);
             boolean sessionActive=p.getBoolean("session_active",false);String sessionName=p.getString("session_name","");
+            long albumDate=sessionActive?p.getLong("session_start",receivedAt):receivedAt;if(albumDate<=0)albumDate=receivedAt;
+            String albumBase=FlickrClient.albumBaseTitle(albumDate,effectiveSuffix());
+            if(queueOriginal){addPending(uriText);queueAlbumBase(uriText,albumBase);}else addToSet("phone_only_uris",uriText);
             if(sessionActive){addToSet("current_session_uris",uriText);mapSessionUri(uriText,sessionName);}
             long now=System.currentTimeMillis();
             SharedPreferences.Editor ed=p.edit().putInt("total_received",p.getInt("total_received",0)+1).putString("last_received_name",originalName).putLong("last_received_time",now).putString(usbImport?"usb_state":"ftp_state",usbImport?"USB import complete":"Photo received");
@@ -546,11 +550,21 @@ public class DirectTransferService extends Service implements SimpleFtpServer.Li
     // ---------------------------------------------------------------- Duplicate protection
 
     private String sha256(File f) throws Exception {MessageDigest md=MessageDigest.getInstance("SHA-256");try(InputStream in=new FileInputStream(f)){byte[]b=new byte[256*1024];int n;while((n=in.read(b))!=-1)md.update(b,0,n);}StringBuilder s=new StringBuilder();for(byte x:md.digest())s.append(String.format(Locale.US,"%02x",x));return s.toString();}
-    private void loadKnownHashes(){synchronized(hashLock){knownHashes=new LinkedHashSet<>(p.getStringSet("known_hashes",Collections.emptySet()));}}
+    private SharedPreferences hashStore(){return getSharedPreferences("nau_hashes",MODE_PRIVATE);}
+    private void loadKnownHashes(){
+        synchronized(hashLock){
+            SharedPreferences h=hashStore();
+            if(p.contains("known_hashes")){ // one-time move out of the main settings file
+                h.edit().putStringSet("known_hashes",new HashSet<>(p.getStringSet("known_hashes",Collections.emptySet()))).commit();
+                p.edit().remove("known_hashes").apply();
+            }
+            knownHashes=new LinkedHashSet<>(h.getStringSet("known_hashes",Collections.emptySet()));
+        }
+    }
     private boolean isKnownHash(String h){synchronized(hashLock){return h!=null&&!h.isEmpty()&&knownHashes.contains(h);}}
     private void rememberHash(String h){
         if(h==null||h.isEmpty())return;
-        synchronized(hashLock){knownHashes.add(h);Iterator<String>it=knownHashes.iterator();while(knownHashes.size()>5000&&it.hasNext()){it.next();it.remove();}p.edit().putStringSet("known_hashes",new HashSet<>(knownHashes)).apply();}
+        synchronized(hashLock){knownHashes.add(h);Iterator<String>it=knownHashes.iterator();while(knownHashes.size()>5000&&it.hasNext()){it.next();it.remove();}hashStore().edit().putStringSet("known_hashes",new HashSet<>(knownHashes)).apply();}
     }
 
     private synchronized void addToSet(String key,String value){Set<String>s=new HashSet<>(p.getStringSet(key,Collections.emptySet()));if(s.add(value))p.edit().putStringSet(key,s).apply();}
@@ -621,7 +635,29 @@ public class DirectTransferService extends Service implements SimpleFtpServer.Li
     private String findBestLocalIp(){return MultiCameraSupport.findBestLocalIp();}
     private synchronized void addEvent(String text){if(text==null||text.trim().isEmpty())return;String stamp=new SimpleDateFormat("h:mm:ss a",Locale.US).format(new Date());String old=p.getString("event_log","");String combined=stamp+"  "+text.trim()+(old.isEmpty()?"":"\n"+old);String[] lines=combined.split("\n");StringBuilder b=new StringBuilder();for(int i=0;i<Math.min(lines.length,80);i++){if(i>0)b.append('\n');b.append(lines[i]);}p.edit().putString("event_log",b.toString()).apply();}
     private static String shortMessage(Throwable e){String s=e.getMessage();if(s==null||s.isEmpty())s=e.getClass().getSimpleName();return s.length()>160?s.substring(0,160):s;}
-    private Notification mainNotification(String text){Intent open=new Intent(this,MainActivity.class);PendingIntent pi=PendingIntent.getActivity(this,0,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);return new Notification.Builder(this,CH).setSmallIcon(R.drawable.ic_camera).setContentTitle("Nikon Auto Upload").setContentText(text).setContentIntent(pi).setOngoing(true).setOnlyAlertOnce(true).build();}
+    private Notification mainNotification(String text){
+        Intent open=new Intent(this,MainActivity.class);PendingIntent pi=PendingIntent.getActivity(this,0,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+        String summary=sessionSummary();
+        String title=p!=null&&p.getBoolean("session_active",false)&&!p.getString("session_name","").trim().isEmpty()?p.getString("session_name","").trim():"Camera Auto Upload";
+        return new Notification.Builder(this,CH).setSmallIcon(R.drawable.ic_camera).setContentTitle(title).setContentText(summary.isEmpty()?text:summary)
+            .setStyle(new Notification.BigTextStyle().bigText((summary.isEmpty()?"":summary+"\n")+text))
+            .setVisibility(Notification.VISIBILITY_PUBLIC).setContentIntent(pi).setOngoing(true).setOnlyAlertOnce(true).build();
+    }
+
+    /** "412 received · 380 uploaded · 32 waiting · Album 1 380/999" for the lock screen. */
+    private String sessionSummary(){
+        if(p==null)return "";
+        boolean session=p.getBoolean("session_active",false);
+        int received=session?p.getInt("session_received",0):p.getInt("total_received",0);
+        int uploaded=session?p.getInt("session_uploaded",0):p.getInt("total_uploaded",0);
+        int waiting=p.getStringSet("pending_uploads",Collections.emptySet()).size();
+        StringBuilder b=new StringBuilder();
+        b.append(received).append(" received · ").append(uploaded).append(" uploaded");
+        if(waiting>0)b.append(" · ").append(waiting).append(" waiting");
+        String album=p.getString("last_album_name","");
+        if(!album.isEmpty())b.append(" · ").append(album).append(" ").append(p.getInt("last_album_count",0)).append("/").append(albumLimit());
+        return b.toString();
+    }
     private Notification eventNotification(String title,String text){Intent open=new Intent(this,MainActivity.class);PendingIntent pi=PendingIntent.getActivity(this,1,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);return new Notification.Builder(this,CH).setSmallIcon(R.drawable.ic_camera).setContentTitle(title).setContentText(text==null?"":text).setContentIntent(pi).setOnlyAlertOnce(true).setAutoCancel(true).build();}
     private void createChannel(){((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).createNotificationChannel(new NotificationChannel(CH,"Direct Nikon transfer",NotificationManager.IMPORTANCE_LOW));}
 

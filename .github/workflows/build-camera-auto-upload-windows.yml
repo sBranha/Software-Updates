@@ -10,6 +10,9 @@ on:
       - 'nikon-auto-upload/assets/z8_camera.webp.b64'
       - '.github/workflows/build-camera-auto-upload-windows.yml'
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: windows-latest
@@ -112,3 +115,28 @@ jobs:
             CameraAutoUpload-Windows-${{ steps.ver.outputs.version }}.exe
             CameraAutoUpload-Windows-${{ steps.ver.outputs.version }}-portable.zip
           if-no-files-found: error
+
+      - name: Publish update for the in-app updater
+        if: startsWith(github.ref_name, 'claude/nikon-')
+        shell: bash
+        run: |
+          set -e
+          V="${{ steps.ver.outputs.version }}"
+          SETUP="camera-auto-upload-windows/installer-output/CameraAutoUpload-Windows-Setup-$V.exe"
+          cp "$SETUP" "$RUNNER_TEMP/setup.exe"
+          SHA=$(sha256sum "$RUNNER_TEMP/setup.exe" | cut -d' ' -f1)
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3; do
+            rm -rf "$RUNNER_TEMP/upd" && mkdir -p "$RUNNER_TEMP/upd" && cd "$RUNNER_TEMP/upd"
+            git init -q && git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+            if git fetch -q --depth 1 origin camera-auto-upload-updates; then git checkout -q -B camera-auto-upload-updates FETCH_HEAD; else git checkout -q --orphan camera-auto-upload-updates; fi
+            mkdir -p windows
+            rm -f windows/*.exe
+            cp "$RUNNER_TEMP/setup.exe" windows/CameraAutoUpload-Windows-Setup.exe
+            printf '{"version":"%s","installer":"https://raw.githubusercontent.com/${{ github.repository }}/camera-auto-upload-updates/windows/CameraAutoUpload-Windows-Setup.exe","sha256":"%s","branch":"${{ github.ref_name }}","builtAt":"%s"}\n' \
+              "$V" "$SHA" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > windows/latest.json
+            git add -A && (git commit -q -m "Windows $V" || true)
+            git push -q origin HEAD:camera-auto-upload-updates && break
+            sleep 5
+          done

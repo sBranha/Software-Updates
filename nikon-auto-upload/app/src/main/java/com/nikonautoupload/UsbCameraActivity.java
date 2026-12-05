@@ -165,8 +165,8 @@ public class UsbCameraActivity extends Activity {
 
     private void sendIntoApp(File file,String name){Intent i=new Intent(this,DirectTransferService.class);i.putExtra("command","import_file");i.putExtra("file_path",file.getAbsolutePath());i.putExtra("file_name",name);i.putExtra("source_label","USB-C");if(Build.VERSION.SDK_INT>=26)startForegroundService(i);else startService(i);}
 
-    private boolean wasImported(UsbPtpCamera.PhotoObject x){Set<String>s=p.getStringSet("usb_imported_signatures",Collections.emptySet());return s.contains(x.signature())||s.contains(x.legacySignature());}
-    private synchronized void markImported(UsbPtpCamera.PhotoObject x){Set<String>s=new HashSet<>(p.getStringSet("usb_imported_signatures",Collections.emptySet()));s.add(x.signature());p.edit().putStringSet("usb_imported_signatures",s).apply();}
+    private boolean wasImported(UsbPtpCamera.PhotoObject x){Set<String>s=UsbTether.importedStore(this,p).getStringSet("usb_imported_signatures",Collections.emptySet());return s.contains(x.signature())||s.contains(x.legacySignature());}
+    private synchronized void markImported(UsbPtpCamera.PhotoObject x){SharedPreferences store=UsbTether.importedStore(this,p);Set<String>s=new HashSet<>(store.getStringSet("usb_imported_signatures",Collections.emptySet()));s.add(x.signature());store.edit().putStringSet("usb_imported_signatures",s).apply();}
 
     private void deleteSelected(){
         ArrayList<UsbPtpCamera.PhotoObject> list=new ArrayList<>();synchronized(photos){for(UsbPtpCamera.PhotoObject x:photos)if(selectedHandles.contains(x.handle))list.add(x);}if(list.isEmpty()){toast("Select photos first");return;}
