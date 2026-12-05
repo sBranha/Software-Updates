@@ -133,8 +133,8 @@ jobs:
           set -e
           NAME="${{ steps.ver.outputs.name }}"; CODE="${{ steps.ver.outputs.code }}"; APK="${{ steps.sign.outputs.apk }}"
           cp "$APK" /tmp/app.apk
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
           for i in 1 2 3; do
             rm -rf /tmp/upd && mkdir -p /tmp/upd && cd /tmp/upd
             git init -q && git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
@@ -145,7 +145,7 @@ jobs:
             printf '{"versionName":"%s","versionCode":%s,"apk":"https://raw.githubusercontent.com/${{ github.repository }}/camera-auto-upload-updates/android/CameraAutoUpload.apk","sha256":"%s","branch":"${{ github.ref_name }}","builtAt":"%s"}\n' \
               "$NAME" "$CODE" "${{ steps.sign.outputs.sha256 }}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > android/latest.json
             printf '# Camera Auto Upload updates\n\nDownload links the apps check for new versions. Built automatically; do not edit.\n' > README.md
-            git add -A && (git commit -q -m "Android $NAME (build $CODE)" || true)
+            git add -A && git commit -q -m "Android $NAME (build $CODE)"
             git push -q origin HEAD:camera-auto-upload-updates && break
             sleep 5
           done
