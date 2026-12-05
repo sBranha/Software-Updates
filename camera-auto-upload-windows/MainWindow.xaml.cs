@@ -176,7 +176,7 @@ public partial class MainWindow : Window
                 updateUrl = doc.RootElement.GetProperty("installer").GetString();
                 updateSha = doc.RootElement.TryGetProperty("sha256", out var sh) ? sh.GetString() : null;
                 UpdateButton.Content = $"Update to {v}";
-                UpdateButton.Visibility = Visibility.Visible;
+                UpdateButton.Background = BrushFrom("#FF2E7D32");
                 Log($"Update available: Windows {v}");
             }
             else if (interactive) System.Windows.MessageBox.Show(this, $"You have the latest version ({AppVersion}).", "Camera Auto Upload");
