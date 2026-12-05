@@ -58,7 +58,14 @@ jobs:
 
       - name: Build unsigned release APK
         working-directory: nikon-auto-upload
-        run: gradle --no-daemon clean assembleRelease
+        shell: bash
+        run: |
+          # Maven Central sometimes answers "429 Too Many Requests"; wait and try again before failing.
+          for i in 1 2 3 4; do
+            gradle --no-daemon clean assembleRelease && exit 0
+            echo "Build attempt $i failed; retrying in $((i*30)) s"; sleep $((i*30))
+          done
+          exit 1
 
       - name: Package APK and signing tools
         shell: bash
