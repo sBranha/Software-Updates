@@ -124,7 +124,9 @@ public final class ConnectionStatus {
         String bt = p.getString("nikon_bt_state", "").toLowerCase(Locale.US);
         if (bt.contains("connected")) return "Nikon Bluetooth";
         String ftp = p.getString("ftp_state", "").toLowerCase(Locale.US);
-        if (ftp.contains("connected") || ftp.contains("logged") || ftp.contains("receiv") || ftp.contains("transfer") || ftp.contains("photo")) return "Wi-Fi / FTP";
+        // 0.9.3: "Receiver paused" / "Waiting for camera" contain "receiv" but are not a connection.
+        if (ftp.contains("paused") || ftp.contains("waiting") || ftp.contains("stopped") || ftp.contains("error") || ftp.contains("restarting")) return "Waiting for camera";
+        if (ftp.contains("connected") || ftp.contains("logged") || ftp.contains("receiving") || ftp.contains("transfer") || ftp.contains("photo received")) return "Wi-Fi / FTP";
         return "Waiting for camera";
     }
 

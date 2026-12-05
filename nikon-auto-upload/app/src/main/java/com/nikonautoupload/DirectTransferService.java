@@ -99,6 +99,9 @@ public class DirectTransferService extends Service implements SimpleFtpServer.Li
             try{wifiHighPerf=wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF,"NikonAutoUpload:camera-hp");wifiHighPerf.setReferenceCounted(false);}catch(Exception ignored){}
         }
         p.edit().putBoolean("receiver_running",true).putBoolean("camera_ftp_session_active",false).putString("ftp_state",p.getBoolean("receiver_paused",false)?"Receiver paused":"Waiting for camera").putInt("status_uploading_count",0).apply();
+        // 0.9.3: nothing is connected or transferring when the service starts; clear readings left by
+        // a previous run (an update, a crash) so Home doesn't show a stale "Transferring"/"Connected".
+        AppStatusHub.clearTransfer(p);AppStatusHub.clearCameraReport(p);
         loadKnownHashes();
         recoverBufferedTransfers(true);
         if(flickrEnabled())requestCellular();
