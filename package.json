@@ -1,0 +1,77 @@
+{
+  "name": "photo-import",
+  "productName": "Photo Import",
+  "version": "0.1.0",
+  "description": "Plug in your camera, click the event, and your photos land in dated, named folders.",
+  "main": "src/main.js",
+  "author": "sBranha",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "dist:win": "electron-builder --win --publish never",
+    "dist:mac": "electron-builder --mac --publish never"
+  },
+  "devDependencies": {
+    "electron": "~32.3.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.sbranha.photoimport",
+    "productName": "Photo Import",
+    "files": [
+      "src/**/*",
+      "ui/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "extraResources": [
+      {
+        "from": "helper/out",
+        "to": "helper",
+        "filter": [
+          "**/*",
+          "!*.pdb"
+        ]
+      }
+    ],
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Photo Import",
+      "artifactName": "Photo-Import-Setup-${version}.exe"
+    },
+    "mac": {
+      "icon": "build/icon.png",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "category": "public.app-category.photography",
+      "identity": null
+    }
+  }
+}

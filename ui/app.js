@@ -1,0 +1,471 @@
+/* Photo Import: screens. */
+(function () {
+  const api = window.api;
+  const $screen = document.getElementById('screen');
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+  const S = {
+    settings: {}, history: [], sources: [], datePresets: [], version: '', platform: '',
+    screen: 'import', view: 'waiting', sourceId: null, scanCount: 0, scan: null,
+    manual: [], selected: null, activeEvent: 0, eventCats: {}, adding: false, draft: '',
+    battDismissed: false, progress: null, importEvents: [], result: null, error: ''
+  };
+
+  // ---------- helpers ----------
+  const pattern = () => (S.settings.useCustomPattern ? S.settings.customPattern : S.settings.datePattern);
+  const time = (ms) => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const day = (ms) => new Date(ms).toLocaleDateString([], { weekday: 'short', month: 'numeric', day: 'numeric' });
+  const fmtNum = (n) => Number(n || 0).toLocaleString('en-US');
+  const rgbOf = (label) => (label ? Icons.colorFor(label, S.settings.categories) : ['#7d8491', '125,132,145']);
+  const source = () => S.sources.find((s) => s.id === S.sourceId) || (S.scan && S.scan.source);
+  const camLabel = (s) => (s ? (s.nickname || s.name || s.model || 'Camera') : '');
+
+  function events() {
+    if (!S.scan) return [];
+    const gap = S.settings.splitOn ? S.settings.gapHours : 0;
+    const list = Grouping.events(S.scan.shots, gap, S.manual);
+    return list.map((ev) => {
+      const cat = S.eventCats[ev.startKey] || null;
+      return Object.assign(ev, { category: cat, folder: cat ? Naming.folderName(cat, new Date(ev.firstTime || Date.now()), pattern()) : null });
+    });
+  }
+
+  function toast(title, body, ok) {
+    const t = document.getElementById('toast');
+    t.innerHTML = `<div class="icon-box" style="width:36px;height:36px;border-radius:18px;background:${ok === false ? 'rgba(255,107,107,.18)' : 'rgba(61,220,132,.18)'}">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="${ok === false ? '#ff8f8f' : '#3ddc84'}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${ok === false ? 'M12 8v5M12 16h.01M12 3l10 18H2z' : 'M5 12.5l4.5 4.5L19 7.5'}"/></svg></div>
+      <div class="grow"><div class="title">${esc(title)}</div><div class="sub">${esc(body || '')}</div></div>
+      <button class="ghost" style="min-height:32px;padding:0 10px" data-act="close-toast" aria-label="Close">×</button>`;
+    t.hidden = false;
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => { t.hidden = true; }, 8000);
+  }
+
+  let audioCtx = null;
+  async function playSound(force) {
+    if (!force && !S.settings.soundOn) return;
+    try {
+      const url = await api.soundUrl();
+      if (url) { const a = new Audio(url); await a.play(); return; }
+    } catch (e) { /* fall back to the chime */ }
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const now = audioCtx.currentTime;
+      [523.25, 659.25, 783.99].forEach((hz, i) => {
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain(), t = now + 0.02 + i * 0.13;
+        o.type = 'sine'; o.frequency.value = hz;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.2, t + 0.025);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.38);
+        o.connect(g); g.connect(audioCtx.destination); o.start(t); o.stop(t + 0.4);
+      });
+    } catch (e) { /* no audio */ }
+  }
+
+  // ---------- screens ----------
+  function render() {
+    document.querySelectorAll('nav .ghost').forEach((b) => b.classList.toggle('active', b.id === 'nav-' + S.screen));
+    if (S.screen === 'settings') return renderSettings();
+    if (S.screen === 'history') return renderHistory();
+    if (S.view === 'loading') return renderLoading();
+    if (S.view === 'pick') return renderPick();
+    if (S.view === 'importing' || S.view === 'done') return renderImporting();
+    return renderWaiting();
+  }
+
+  const CAMERA_SVG = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#7fb0ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+
+  function renderWaiting() {
+    const list = S.sources.map((s) => `
+      <button class="panel" style="flex-direction:row;align-items:center;text-align:left;color:var(--text)" data-act="open-source" data-arg="${esc(s.id)}">
+        <div class="icon-box">${CAMERA_SVG}</div>
+        <div class="grow"><div class="title">${esc(camLabel(s))}</div><div class="sub">${esc(s.kind === 'camera' ? (s.model + (s.storages.length ? ' · ' + s.storages.join(', ') : '')) : 'Memory card')}</div></div>
+        <span class="live"></span>
+      </button>`).join('');
+    $screen.innerHTML = `<div class="waiting">
+      <div class="big-icon"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#7fb0ff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></div>
+      <h1>${S.sources.length ? 'Choose what to import' : 'Plug in your camera'}</h1>
+      <div class="sub" style="max-width:460px">${S.sources.length ? 'Pick a camera or memory card.' : 'Connect your camera by USB and turn it on, or insert a memory card. Photo Import opens it automatically.'}</div>
+      ${S.error ? `<div class="alert" style="max-width:460px">${esc(S.error)}</div>` : ''}
+      <div class="source-list">${list}</div>
+      ${S.platform === 'win32' && !S.helperAvailable ? '<div class="sub">USB camera support is missing from this install. Memory cards still work.</div>' : ''}
+    </div>`;
+  }
+
+  function renderLoading() {
+    $screen.innerHTML = `<div class="waiting">
+      <svg class="spin" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#7fb0ff" stroke-width="2.2" stroke-linecap="round"><path d="M12 3a9 9 0 1 1-9 9"/></svg>
+      <h1>Reading ${esc(camLabel(source()) || 'the card')}…</h1>
+      <div class="sub">${S.scanCount ? fmtNum(S.scanCount) + ' files found so far' : 'Looking for photos'}</div>
+    </div>`;
+  }
+
+  function renderPick() {
+    const src = source();
+    const shots = S.scan.shots;
+    const evs = events();
+    if (S.activeEvent >= evs.length) S.activeEvent = 0;
+    const active = evs[S.activeEvent];
+    const multi = evs.length > 1;
+    const battery = src && src.battery != null ? src.battery : null;
+    const low = battery != null && battery < (S.settings.lowBatteryWarning || 25);
+
+    if (!shots.length) {
+      $screen.innerHTML = `<div class="waiting"><div class="big-icon">${CAMERA_SVG}</div><h1>Nothing new on ${esc(camLabel(src))}</h1>
+        <div class="sub">${fmtNum(S.scan.alreadyImported)} photos on it were imported before.</div>
+        <button class="btn" data-act="back-to-sources">Back</button></div>`;
+      return;
+    }
+
+    // Photo strip
+    const startSet = new Set(evs.map((e) => e.start));
+    const evOf = (i) => { let k = 0; for (let j = 0; j < evs.length; j++) if (i >= evs[j].start) k = j; return evs[k]; };
+    const size = S.settings.thumbSize || 44;
+    let strip = '';
+    shots.forEach((s, i) => {
+      const ev = evOf(i);
+      const [, rgb] = rgbOf(ev.category);
+      const sel = S.selected === i;
+      if (i > 0 && startSet.has(i)) strip += '<div class="divider" aria-hidden="true"></div>';
+      strip += `<button class="tile" id="shot-${i}" data-act="pick-shot" data-arg="${i}" title="${esc(s.name)} · ${esc(day(s.time))} ${esc(time(s.time))}"
+        style="width:${size}px;height:${size}px;font-size:${Math.max(10, Math.round(size * 0.28))}px;border:${sel ? '2px solid #fff' : `1px solid rgba(${rgb},.55)`};background:rgba(${rgb},${sel ? '.55' : '.22'});${sel ? `box-shadow:0 0 0 3px rgba(255,255,255,.18),0 6px 16px rgba(${rgb},.45)` : ''}">
+        ${i + 1}${size >= 40 ? `<small>${esc(time(s.time).replace(/\s?[AP]M/i, ''))}</small>` : ''}</button>`;
+    });
+    const sel = S.selected;
+    const canSplit = sel != null && sel > 0 && !startSet.has(sel);
+    const canRemove = sel != null && S.manual.includes(shots[sel] && shots[sel].key);
+    const help = sel == null ? 'Click the first photo of a new event, then Split here.'
+      : canSplit ? `Photo ${sel + 1} (${time(shots[sel].time)}) picked. Split here starts a new event at it.`
+      : canRemove ? `Photo ${sel + 1} starts an event you split. Remove split to undo.` : `Photo ${sel + 1} already starts an event.`;
+
+    const tabs = multi ? `<div class="event-tabs">${evs.map((ev, i) => {
+      const [c, rgb] = rgbOf(ev.category);
+      const on = i === S.activeEvent;
+      return `<button class="event-tab" data-act="pick-event" data-arg="${i}" style="border:${on ? `2px solid ${c}` : '1px solid #2c323c'};background:${on ? `rgba(${rgb},.12)` : 'var(--panel)'}">
+        <span style="font-size:14px;font-weight:700">Event ${i + 1} · ${esc(day(ev.firstTime))}</span>
+        <span class="sub">${fmtNum(ev.count)} photos · ${esc(time(ev.firstTime))}–${esc(time(ev.lastTime))}</span>
+        <span style="display:inline-flex;align-items:center;gap:6px;font-weight:600;color:${c}"><span class="dot" style="background:${c}"></span>${esc(ev.category || 'Choose a category')}</span></button>`;
+    }).join('')}</div>` : '';
+
+    const cats = S.settings.categories.map((label) => {
+      const [c, rgb] = rgbOf(label);
+      const on = active && label === active.category;
+      return `<button class="cat" data-act="pick-cat" data-arg="${esc(label)}" style="border:${on ? `2px solid ${c}` : '1px solid #2c323c'};background:${on ? `rgba(${rgb},.16)` : 'var(--panel)'};${on ? `box-shadow:0 0 0 4px rgba(${rgb},.14),0 10px 28px rgba(${rgb},.28)` : ''}">
+        ${Icons.svg(label, c)}<span>${esc(label)}</span>
+        <span class="x" data-act="remove-cat" data-arg="${esc(label)}" title="Remove ${esc(label)}" role="button" aria-label="Remove ${esc(label)}">×</span></button>`;
+    }).join('');
+
+    const chips = (S.settings.rawSplit ? [S.settings.fileTypes !== 'jpeg' ? 'RAW' : '', S.settings.fileTypes !== 'raw' ? 'JPEG' : ''].filter(Boolean) : [])
+      .map((n) => `<span class="chip">${n}</span>`).join('');
+    const dests = evs.map((ev) => {
+      const [c] = rgbOf(ev.category);
+      return `<div class="dest-line"><svg width="20" height="20" viewBox="0 0 24 24" fill="${c}"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+        ${ev.folder ? `<b>${esc(ev.folder)}</b>` : `<b style="color:var(--muted)">${multi ? `Event ${evs.indexOf(ev) + 1}: ` : ''}choose a category</b>`}<span class="sub">${fmtNum(ev.count)} photos</span>${chips && ev.folder ? `<span style="display:flex;gap:6px">${chips}</span>` : ''}</div>`;
+    }).join('');
+
+    const [ac, argb] = active && active.category ? rgbOf(active.category) : ['#4f8cff', '79,140,255'];
+    const missing = evs.filter((e) => !e.category).length;
+    $screen.innerHTML = `<div class="wrap">
+      <div class="panel" style="flex-direction:row;align-items:center;gap:14px">
+        <div class="icon-box">${CAMERA_SVG}</div>
+        <div class="grow"><div class="title">${esc(camLabel(src))} connected</div>
+          <div class="sub">${esc(src && src.kind === 'camera' ? src.model : 'Memory card')}${src && src.storages && src.storages.length ? ' · ' + esc(src.storages.join(', ')) : ''} · ${fmtNum(shots.length)} new photos${S.scan.alreadyImported ? ` · ${fmtNum(S.scan.alreadyImported)} already imported (skipped)` : ''}</div></div>
+        ${battery != null ? `<span class="pill" title="Camera battery" style="background:${low ? 'rgba(255,107,107,.16)' : 'rgba(61,220,132,.14)'};color:${low ? '#ff8f8f' : '#3ddc84'}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2"/><rect x="4" y="9" width="${Math.max(1, Math.round(battery / 100 * 13))}" height="6" fill="currentColor" stroke="none"/></svg>${battery}%</span>` : ''}
+        <span class="live"></span>
+      </div>
+      ${low && !S.battDismissed ? `<div class="alert" role="alert"><div class="grow">Camera battery is at ${battery}%. Plug in the charger or swap batteries before a big import.</div><button class="btn" data-act="dismiss-batt">Got it</button></div>` : ''}
+
+      <div class="panel">
+        <div class="row" style="justify-content:space-between">
+          <div><div class="title">Your photos, in the order you shot them</div><div class="sub">${esc(help)}</div></div>
+          <div class="row">
+            ${canRemove ? '<button class="btn" data-act="remove-split">Remove split</button>' : ''}
+            <button class="btn" data-act="split-here" ${canSplit ? '' : 'disabled'} style="${canSplit ? 'background:#ffd23f;border-color:#ffd23f;color:#0b0d11' : ''}">Split here</button>
+          </div>
+        </div>
+        <div class="strip" id="strip">${strip}</div>
+        <div class="row" style="justify-content:space-between">
+          <label class="row sub" style="gap:10px">Thumbnail size <input type="range" min="32" max="96" step="4" value="${size}" data-change="thumb" style="width:160px;accent-color:#7fb0ff"></label>
+          <div class="row" style="gap:6px"><span class="sub">Jump to</span>${evs.map((ev, i) => { const [c] = rgbOf(ev.category); return `<button class="btn" style="min-height:32px" data-act="jump" data-arg="${ev.start}"><span class="dot" style="background:${c}"></span>Event ${i + 1}</button>`; }).join('')}</div>
+        </div>
+        ${tabs}
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:12px">
+        <h1>${multi ? `What was event ${S.activeEvent + 1}?` : "What's the event?"}</h1>
+        <div class="cats">${cats}<button class="cat add" data-act="start-add"><span style="font-size:22px;line-height:1">+</span><span>Add category</span></button></div>
+        ${S.adding ? `<div class="add-row"><input class="text" id="new-cat" placeholder="New category, e.g. Volleyball" value="${esc(S.draft)}" data-change="draft">
+          <button class="btn primary" data-act="save-add">Add</button><button class="btn" data-act="cancel-add">Cancel</button></div>` : ''}
+      </div>
+
+      <div class="panel">
+        <div class="sub">Will save to ${esc(S.settings.mainFolder)}</div>
+        ${dests}
+        ${S.settings.backupOn && S.settings.backupFolder ? `<div class="sub" style="padding-top:10px;border-top:1px solid var(--line)">Backup copy also goes to ${esc(S.settings.backupFolder)}</div>` : ''}
+      </div>
+    </div>
+    <div class="footer"><span class="note">${missing ? (multi ? `Pick a category for ${missing === evs.length ? 'each event' : missing + ' more event' + (missing === 1 ? '' : 's')}` : 'Pick a category to import') : 'Photos stay on the card. Nothing is deleted.'}</span>
+      <button class="btn" data-act="back-to-sources">Cancel</button>
+      <button class="btn big" data-act="start-import" ${missing ? 'disabled' : ''} style="background:${ac};border-color:${ac};color:#0b0d11;font-weight:800;box-shadow:0 6px 20px rgba(${argb},.45)">Import ${fmtNum(shots.length)} photos →</button>
+    </div>`;
+    if (S.adding) { const i = document.getElementById('new-cat'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
+  }
+
+  function renderImporting() {
+    const p = S.progress || { done: 0, total: 1, perEvent: [] };
+    const pct = p.total ? p.done / p.total : 0;
+    const finished = S.view === 'done';
+    const r = S.result;
+    const ring = '#7fb0ff';
+    const bars = S.importEvents.map((ev, i) => {
+      const [c] = rgbOf(ev.category);
+      const done = p.perEvent[i] || 0, total = p.perEventTotal[i] || 1;
+      return `<div style="display:flex;flex-direction:column;gap:6px"><div class="row" style="justify-content:space-between;font-size:13px">
+        <b style="color:${c}">${esc(ev.folder)}</b><span class="sub">${fmtNum(done)} / ${fmtNum(total)} files</span></div>
+        <div class="bar"><span style="width:${Math.round(100 * done / total)}%;background:${c}"></span></div></div>`;
+    }).join('');
+    const status = finished
+      ? (r.cancelled ? 'Stopped. Run the import again to pick up where it left off.' : r.failed ? `Finished with ${r.failed} problem${r.failed === 1 ? '' : 's'}` : 'All done')
+      : `${fmtNum(p.done)} of ${fmtNum(p.total)} files`;
+    $screen.innerHTML = `<div class="wrap">
+      <h2>${finished ? (r.cancelled ? 'Import stopped' : 'Imported') : 'Importing'} ${S.importEvents.length > 1 ? S.importEvents.length + ' events' : ''}</h2>
+      <div class="panel" style="flex-direction:row;align-items:center;gap:28px;flex-wrap:wrap">
+        <div class="ring-wrap"><svg width="132" height="132" viewBox="0 0 132 132"><circle cx="66" cy="66" r="54" fill="none" stroke="#262b34" stroke-width="12"/>
+          <circle cx="66" cy="66" r="54" fill="none" stroke="${ring}" stroke-width="12" stroke-linecap="round" stroke-dasharray="339.3" stroke-dashoffset="${(339.3 * (1 - pct)).toFixed(1)}" transform="rotate(-90 66 66)" style="filter:drop-shadow(0 0 8px rgba(127,176,255,.45));transition:stroke-dashoffset .2s linear"/></svg>
+          <div class="pct">${Math.round(pct * 100)}%</div></div>
+        <div class="grow" style="min-width:240px;display:flex;flex-direction:column;gap:12px">
+          <div style="font-size:18px;font-weight:800;display:flex;align-items:center;gap:8px">${finished ? '' : '<svg class="spin" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7fb0ff" stroke-width="2.4" stroke-linecap="round"><path d="M12 3a9 9 0 1 1-9 9"/></svg>'}${esc(status)}</div>
+          ${bars}
+          ${!finished && p.file ? `<div class="sub">${esc(p.file)}</div>` : ''}
+        </div>
+      </div>
+      <div class="row" style="align-items:stretch">
+        <div class="panel grow" style="flex-direction:row;align-items:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#3ddc84" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><div><div class="title">Every copy checked</div><div class="sub">File size matches the card</div></div></div>
+        <div class="panel grow" style="flex-direction:row;align-items:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#7fb0ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h6"/></svg><div><div class="title">Stays on card</div><div class="sub">Nothing is deleted</div></div></div>
+        ${S.settings.backupOn && S.settings.backupFolder ? `<div class="panel grow" style="flex-direction:row;align-items:center"><div><div class="title">Backup</div><div class="sub">${finished ? esc(r.entry.backup) : 'Copying to ' + esc(S.settings.backupFolder)}</div></div></div>` : ''}
+      </div>
+      ${finished && r.failedList && r.failedList.length ? `<div class="panel"><div class="title">Files that didn't copy</div><div class="problems">${r.failedList.map((f) => `${esc(f.name)}: ${esc(f.message)}`).join('<br>')}</div></div>` : ''}
+    </div>
+    <div class="footer">
+      ${finished ? `${S.importEvents.map((ev, i) => `<button class="btn" data-act="open-folder" data-arg="${i}">Open ${esc(ev.folder)}</button>`).join('')}<button class="btn primary" data-act="after-import">Done</button>`
+        : '<button class="btn" data-act="cancel-import">Stop import</button>'}
+    </div>`;
+  }
+
+  function renderHistory() {
+    const rows = S.history.map((h) => {
+      const when = new Date(h.when);
+      const folders = (h.folders || []).map((f, i) => `<button class="btn" style="min-height:34px" data-act="open-path" data-arg="${esc(f.path)}">Open ${esc(f.folder)}</button>`).join('');
+      const color = h.status === 'Imported' ? '#3ddc84' : '#ffd23f';
+      return `<div class="panel hist"><div class="row" style="justify-content:space-between">
+        <div><div class="title">${esc((h.folders || []).map((f) => f.folder).join(' + '))}</div>
+        <div class="sub">${esc(when.toLocaleString())} · ${fmtNum(h.copied)} files copied${h.skipped ? `, ${fmtNum(h.skipped)} already there` : ''} · ${esc(h.camera)} · ${esc(h.backup)}</div></div>
+        <span style="font-size:12px;font-weight:700;color:${color}">${esc(h.status)}</span></div>
+        <div class="row" style="gap:8px">${folders}</div></div>`;
+    }).join('');
+    $screen.innerHTML = `<div class="wrap"><h2>Import history</h2>${rows || '<div class="panel sub">No imports yet. They show up here after your first one.</div>'}</div>`;
+  }
+
+  function sw(key, label, help, extra) {
+    const on = !!S.settings[key];
+    return `<div class="panel"><div class="setting"><div class="grow"><div class="title">${label}</div><div class="sub">${help}</div></div>
+      <button class="switch ${on ? 'on' : ''}" role="switch" aria-checked="${on}" aria-label="${esc(label)}" data-act="toggle" data-arg="${key}" style="background:${on ? '#4f8cff' : '#343a45'}"><span></span></button></div>${on && extra ? extra : ''}</div>`;
+  }
+
+  function renderSettings() {
+    const st = S.settings;
+    const cams = {};
+    for (const [serial, nick] of Object.entries(st.cameraNicknames || {})) cams[serial] = { serial, nick, model: '' };
+    for (const s of S.sources) if (s.kind === 'camera' && s.serial) cams[s.serial] = { serial: s.serial, nick: (st.cameraNicknames || {})[s.serial] || '', model: s.model };
+    const camRows = Object.values(cams).map((c) => `<div class="row">${CAMERA_SVG}
+      <input class="text plain" style="max-width:220px" value="${esc(c.nick)}" placeholder="${esc(c.model || 'Nickname')}" data-change="nick" data-arg="${esc(c.serial)}" aria-label="Nickname for camera ${esc(c.serial)}">
+      <span class="sub">${esc(c.model)} · serial …${esc(String(c.serial).slice(-4))}</span></div>`).join('') || '<div class="sub">Plug in a camera to give it a nickname.</div>';
+    const exampleDate = new Date(2026, 11, 4);
+    const preview = Naming.folderName('Basketball', exampleDate, pattern());
+    $screen.innerHTML = `<div class="wrap">
+      <h2>Settings</h2>
+      <div class="panel"><div class="title">Cameras</div><div class="sub">Each camera is recognized by its serial number.</div>${camRows}</div>
+      <div class="panel"><div class="setting"><div class="grow"><div class="title">Save folders to</div><div class="sub">${esc(st.mainFolder || 'Not set')}</div></div><button class="btn" data-act="choose-main">Browse…</button></div></div>
+      ${sw('backupOn', 'Backup copy', 'Copy every import to a second drive too.', `<div class="setting"><div class="grow sub">Backup folder: <b style="color:var(--text)">${esc(st.backupFolder || 'Not chosen yet')}</b></div><button class="btn" data-act="choose-backup">Browse…</button></div>`)}
+      ${sw('splitOn', 'Split a card into events', 'Starts a new event at long breaks in your shooting. You can always split by hand too.', `<div class="row"><span class="sub">New event after a gap of</span><div class="seg">${[1, 2, 3, 6].map((h) => `<button class="${st.gapHours === h ? 'on' : ''}" data-act="gap" data-arg="${h}">${h} hr</button>`).join('')}</div></div>`)}
+      ${sw('rawSplit', 'RAW and JPEG subfolders', 'Inside each event folder, RAW files go in RAW and JPEGs go in JPEG.')}
+      <div class="panel"><div class="title">File types to import</div><div class="seg">${[['both', 'RAW + JPEG'], ['raw', 'RAW only'], ['jpeg', 'JPEG only']].map(([k, l]) => `<button class="${st.fileTypes === k ? 'on' : ''}" data-act="filetypes" data-arg="${k}">${l}</button>`).join('')}</div><div class="sub">Videos are always included.</div></div>
+      <div class="panel"><div class="title">Folder date</div><div class="sub">The day the photos were taken. Example: <b style="color:var(--text)">${esc(preview)}</b></div>
+        <div class="seg">${S.datePresets.map((d) => `<button class="${!st.useCustomPattern && st.datePattern === d.id ? 'on' : ''}" data-act="datefmt" data-arg="${d.id}">${d.label}</button>`).join('')}<button class="${st.useCustomPattern ? 'on' : ''}" data-act="datefmt" data-arg="custom">Custom…</button></div>
+        ${st.useCustomPattern ? `<input class="text plain" style="max-width:280px" value="${esc(st.customPattern)}" data-change="custom" aria-label="Custom date pattern"><div class="sub">Use yyyy or yy for the year, MM or M for the month, dd or d for the day.</div>` : ''}</div>
+      ${sw('soundOn', 'Sound when done', 'Plays once after all photos finish importing.', `<div class="setting"><div class="grow sub">Sound: <b style="color:var(--text)">${esc(st.soundName || 'Default chime')}</b></div><button class="btn" data-act="test-sound">Test</button><button class="btn" data-act="choose-sound">Browse…</button><button class="btn" data-act="default-sound">Use default</button></div>`)}
+      ${sw('popupOn', 'Pop-up when done', 'Shows a Windows notification when an import finishes.')}
+      ${sw('openFolderWhenDone', 'Open the folder when done', 'Opens the new event folder in File Explorer.')}
+      ${sw('startWithWindows', 'Start with Windows', 'Runs quietly in the tray so it opens as soon as you plug in the camera.')}
+      ${sw('keepInTray', 'Keep running when closed', 'Closing the window leaves Photo Import in the tray, watching for your camera.')}
+      <div class="sub">Photo Import ${esc(S.version)} · settings are saved on this computer.</div>
+    </div>`;
+  }
+
+  // ---------- actions ----------
+  async function save(patch) {
+    S.settings = await api.setSettings(patch);
+    render();
+  }
+
+  async function openSource(id) {
+    S.sourceId = id; S.view = 'loading'; S.scanCount = 0; S.error = '';
+    S.manual = []; S.selected = null; S.activeEvent = 0; S.eventCats = {}; S.battDismissed = false; S.adding = false;
+    S.screen = 'import';
+    render();
+    try {
+      S.scan = await api.openSource(id);
+      S.view = 'pick';
+    } catch (e) {
+      S.error = cleanError(e);
+      S.view = 'waiting';
+    }
+    render();
+  }
+
+  function cleanError(e) { return String((e && e.message) || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''); }
+
+  async function startImport() {
+    const evs = events();
+    S.importEvents = evs.map((e) => ({ category: e.category, folder: e.folder }));
+    S.progress = { done: 0, total: 1, perEvent: evs.map(() => 0), perEventTotal: evs.map(() => 1) };
+    S.view = 'importing'; S.result = null;
+    render();
+    try {
+      const result = await api.startImport({ sourceId: S.sourceId, events: evs.map((e) => ({ start: e.start, end: e.end, category: e.category })) });
+      S.result = Object.assign({}, result, { failed: result.failed.length });
+      S.importEvents = result.entry.folders.map((f) => ({ category: f.category, folder: f.folder, path: f.path }));
+      S.view = 'done';
+      render();
+      if (!result.cancelled) {
+        playSound(false);
+        if (S.settings.popupOn) toast('Import finished', `${fmtNum(result.copied)} files copied into ${S.importEvents.length} folder${S.importEvents.length === 1 ? '' : 's'}`, !result.failed.length);
+      }
+    } catch (e) {
+      S.view = 'pick';
+      render();
+      toast('Could not import', cleanError(e), false);
+    }
+  }
+
+  const actions = {
+    'close-toast': () => { document.getElementById('toast').hidden = true; },
+    'open-source': (id) => openSource(id),
+    'back-to-sources': () => { S.view = 'waiting'; S.scan = null; render(); },
+    'dismiss-batt': () => { S.battDismissed = true; render(); },
+    'pick-shot': (i) => { S.selected = Number(i); render(); },
+    'split-here': () => {
+      const k = S.scan.shots[S.selected].key;
+      const prev = events().find((e) => S.selected >= e.start && S.selected <= e.end);
+      if (prev && prev.category && !S.eventCats[k]) S.eventCats[k] = prev.category;
+      S.manual = S.manual.concat(k);
+      S.activeEvent = events().findIndex((e) => e.startKey === k);
+      render();
+    },
+    'remove-split': () => { const k = S.scan.shots[S.selected].key; S.manual = S.manual.filter((x) => x !== k); S.activeEvent = 0; render(); },
+    'jump': (i) => { const el = document.getElementById('shot-' + i); if (el) el.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' }); },
+    'pick-event': (i) => { S.activeEvent = Number(i); render(); },
+    'pick-cat': (label) => {
+      const evs = events();
+      const ev = evs[S.activeEvent];
+      if (!ev) return;
+      S.eventCats[ev.startKey] = label;
+      const next = events().findIndex((e, i) => i > S.activeEvent && !e.category);
+      if (next >= 0) S.activeEvent = next;
+      render();
+    },
+    'remove-cat': (label) => {
+      if (!confirm(`Remove the category "${label}"? Folders you already imported aren't touched.`)) return;
+      save({ categories: S.settings.categories.filter((c) => c !== label) });
+    },
+    'start-add': () => { S.adding = true; S.draft = ''; render(); },
+    'cancel-add': () => { S.adding = false; render(); },
+    'save-add': async () => {
+      const name = Naming.sanitize(S.draft).trim();
+      if (!S.draft.trim()) return;
+      S.adding = false;
+      const cats = S.settings.categories.includes(name) ? S.settings.categories : S.settings.categories.concat(name);
+      const ev = events()[S.activeEvent];
+      if (ev) S.eventCats[ev.startKey] = name;
+      await save({ categories: cats });
+    },
+    'start-import': () => startImport(),
+    'cancel-import': () => api.cancelImport(),
+    'open-folder': (i) => { const ev = S.importEvents[Number(i)]; if (ev && ev.path) api.openPath(ev.path); },
+    'open-path': (p) => api.openPath(p),
+    'after-import': () => { if (S.sources.some((s) => s.id === S.sourceId)) openSource(S.sourceId); else { S.view = 'waiting'; render(); } },
+    'toggle': (key) => save({ [key]: !S.settings[key] }),
+    'gap': (h) => save({ gapHours: Number(h) }),
+    'filetypes': (k) => save({ fileTypes: k }),
+    'datefmt': (k) => save(k === 'custom' ? { useCustomPattern: true } : { useCustomPattern: false, datePattern: k }),
+    'choose-main': async () => { const f = await api.chooseFolder(S.settings.mainFolder); if (f) save({ mainFolder: f }); },
+    'choose-backup': async () => { const f = await api.chooseFolder(S.settings.backupFolder); if (f) save({ backupFolder: f }); },
+    'choose-sound': async () => { const s = await api.chooseSound(); if (s) { S.settings = s; render(); playSound(true); } },
+    'default-sound': () => save({ soundFile: '', soundName: 'Default chime' }),
+    'test-sound': () => playSound(true)
+  };
+
+  document.addEventListener('click', (e) => {
+    const el = e.target.closest('[data-act]');
+    if (!el || el.disabled) return;
+    e.stopPropagation();
+    const fn = actions[el.dataset.act];
+    if (fn) fn(el.dataset.arg);
+  });
+
+  let changeTimer = null;
+  document.addEventListener('input', (e) => {
+    const el = e.target;
+    const kind = el.dataset && el.dataset.change;
+    if (!kind) return;
+    if (kind === 'draft') { S.draft = el.value; return; }
+    if (kind === 'thumb') { S.settings.thumbSize = Number(el.value); render(); clearTimeout(changeTimer); changeTimer = setTimeout(() => api.setSettings({ thumbSize: S.settings.thumbSize }), 400); return; }
+    clearTimeout(changeTimer);
+    changeTimer = setTimeout(async () => {
+      if (kind === 'nick') S.settings = await api.setSettings({ cameraNicknames: Object.assign({}, S.settings.cameraNicknames, { [el.dataset.arg]: el.value.trim() }) });
+      if (kind === 'custom') {
+        S.settings = await api.setSettings({ customPattern: el.value });
+        render();
+        const again = document.querySelector('[data-change="custom"]');
+        if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); }
+      }
+    }, 350);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.id === 'new-cat') actions['save-add']();
+    if (e.key === 'Escape' && S.adding) actions['cancel-add']();
+  });
+
+  document.getElementById('nav-import').onclick = () => { S.screen = 'import'; render(); };
+  document.getElementById('nav-history').onclick = () => { S.screen = 'history'; render(); };
+  document.getElementById('nav-settings').onclick = () => { S.screen = 'settings'; render(); };
+
+  api.on('sources', (list) => {
+    const before = new Set(S.sources.map((s) => s.id));
+    S.sources = list;
+    const added = list.filter((s) => !before.has(s.id));
+    if (S.view === 'waiting' && S.screen === 'import' && added.length) { openSource(added[0].id); return; }
+    if (S.view === 'pick' && !list.some((s) => s.id === S.sourceId)) { S.view = 'waiting'; S.scan = null; S.error = 'The camera was disconnected.'; }
+    if (S.screen !== 'settings' || added.length) render();
+  });
+  api.on('scan-progress', (p) => { S.scanCount = p.count; if (S.view === 'loading') render(); });
+  api.on('import-started', (p) => {
+    S.importEvents = p.events.map((f) => ({ category: f.category, folder: f.folder, path: f.path }));
+    S.progress = { done: 0, total: p.total, perEvent: p.events.map(() => 0), perEventTotal: p.events.map((e) => e.files || 1), file: '' };
+    S.eventTotalsPending = true;
+    render();
+  });
+  api.on('import-progress', (p) => {
+    if (!S.progress) return;
+    S.progress.done = p.done; S.progress.total = p.total; S.progress.file = p.file;
+    if (p.eventIndex != null) S.progress.perEvent[p.eventIndex] = (S.progress.perEvent[p.eventIndex] || 0) + 1;
+    if (S.view === 'importing' && S.screen === 'import') render();
+  });
+  api.on('history', (h) => { S.history = h; if (S.screen === 'history') render(); });
+
+  api.state().then((st) => {
+    Object.assign(S, { settings: st.settings, history: st.history, sources: st.sources, datePresets: st.datePresets, version: 'v' + st.version, platform: st.platform, helperAvailable: st.helperAvailable });
+    document.getElementById('version').textContent = S.version;
+    if (S.sources.length === 1) openSource(S.sources[0].id); else render();
+  });
+})();
