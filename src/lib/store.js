@@ -58,7 +58,9 @@ class Store {
     };
     this.settings = Object.assign(defaultSettings(picturesDir), readJson(this.files.settings, {}));
     this.history = readJson(this.files.history, []);
-    this.ledger = new Set(readJson(this.files.ledger, []));
+    // Imported files: key -> where it was saved ('' for imports made before 0.2.1).
+    const saved = readJson(this.files.ledger, []);
+    this.ledger = new Map(Array.isArray(saved) ? saved.map((k) => [k, '']) : Object.entries(saved));
     this.flickrMap = readJson(this.files.flickr, {});
   }
 
@@ -92,13 +94,27 @@ class Store {
     writeJson(this.files.history, this.history);
   }
 
-  isImported(key) {
-    return this.ledger.has(key);
+  savedPath(key) {
+    return this.ledger.has(key) ? this.ledger.get(key) : undefined;
   }
 
-  markImported(keys) {
-    for (const k of keys) this.ledger.add(k);
-    writeJson(this.files.ledger, [...this.ledger]);
+  markImported(items) {
+    for (const it of items) this.ledger.set(it.key, it.dest || '');
+    this.saveLedger();
+  }
+
+  forget(keys) {
+    for (const k of keys) this.ledger.delete(k);
+    this.saveLedger();
+  }
+
+  saveLedger() {
+    writeJson(this.files.ledger, Object.fromEntries(this.ledger));
+  }
+
+  clearHistory(id) {
+    this.history = id ? this.history.filter((h) => h.id !== id) : [];
+    writeJson(this.files.history, this.history);
   }
 }
 

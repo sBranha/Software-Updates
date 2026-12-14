@@ -264,11 +264,13 @@
       return `<div class="panel hist"><div class="row" style="justify-content:space-between">
         <div><div class="title">${esc((h.folders || []).map((f) => f.folder).join(' + '))}</div>
         <div class="sub">${esc(when.toLocaleString())} · ${fmtNum(h.copied)} files copied${h.skipped ? `, ${fmtNum(h.skipped)} already there` : ''} · ${esc(h.camera)} · ${esc(h.backup)}</div></div>
-        <span style="font-size:12px;font-weight:700;color:${color}">${esc(h.status)}</span></div>
+        <div class="row" style="gap:10px"><span style="font-size:12px;font-weight:700;color:${color}">${esc(h.status)}</span>
+        <button class="ghost" style="min-height:32px;padding:0 10px" data-act="remove-history" data-arg="${esc(h.id)}" aria-label="Remove this entry" title="Remove from history">×</button></div></div>
         ${h.flickr ? `<div class="sub">${esc(h.flickr)}</div>` : ''}
         <div class="row" style="gap:8px">${folders}</div></div>`;
     }).join('');
-    $screen.innerHTML = `<div class="wrap"><h2>Import history</h2>${rows || '<div class="panel sub">No imports yet. They show up here after your first one.</div>'}</div>`;
+    $screen.innerHTML = `<div class="wrap"><div class="row" style="justify-content:space-between"><h2>Import history</h2>${S.history.length ? '<button class="btn" data-act="clear-history">Clear history</button>' : ''}</div>
+      ${S.history.length ? '<div class="sub">Clearing history only removes this list. Your photos and folders stay where they are, and photos already imported are still skipped.</div>' : ''}${rows || '<div class="panel sub">No imports yet. They show up here after your first one.</div>'}</div>`;
   }
 
   function sw(key, label, help, extra) {
@@ -463,6 +465,11 @@
     'choose-sound': async () => { const s = await api.chooseSound(); if (s) { S.settings = s; render(); playSound(true); } },
     'default-sound': () => save({ soundFile: '', soundName: 'Default chime' }),
     'test-sound': () => playSound(true),
+    'clear-history': async () => {
+      if (!confirm('Clear the whole import history? Your photos and folders are not touched.')) return;
+      S.history = await api.clearHistory(); render();
+    },
+    'remove-history': async (id) => { S.history = await api.clearHistory(id); render(); },
     'goto-settings': () => { S.screen = 'settings'; render(); },
     'flickr-keypage': () => api.openExternal('https://www.flickr.com/services/apps/create/apply/'),
     'flickr-privacy': (k) => save({ flickrPrivacy: k }),

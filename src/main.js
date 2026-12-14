@@ -192,6 +192,39 @@ function publicSettings() {
   return s;
 }
 
+function stillThere(file) {
+  try {
+    if (!fs.existsSync(path.parse(file).root)) return true;
+    return fs.existsSync(file);
+  } catch (e) {
+    return true;
+  }
+}
+
+// Imports made before 0.2.1 didn't record where each file went: find them in the history folders once.
+function locateOldImports() {
+  const legacy = [...store.ledger.entries()].filter(([, p]) => !p).map(([k]) => k);
+  if (!legacy.length) return;
+  const index = new Map();
+  const walk = (dir, depth) => {
+    let entries = [];
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; }
+    for (const e of entries) {
+      const p = path.join(dir, e.name);
+      if (e.isDirectory() && depth < 2) walk(p, depth + 1);
+      else if (e.isFile()) { try { index.set(`${e.name.toLowerCase()}|${fs.statSync(p).size}`, p); } catch (err) { /* skip */ } }
+    }
+  };
+  for (const h of store.history) for (const f of h.folders || []) if (f.path) walk(f.path, 0);
+  let found = 0;
+  for (const k of legacy) {
+    const [name, size] = k.split('|');
+    const p = index.get(`${name}|${size}`);
+    if (p) { store.ledger.set(k, p); found++; }
+  }
+  if (found) store.saveLedger();
+}
+
 function ledgerKey(f) {
   const t = f.date ? new Date(f.date) : null;
   const stamp = t && !Number.isNaN(t.getTime()) ? Math.floor(t.getTime() / 60000) : '';
@@ -211,7 +244,18 @@ async function openSource(id) {
   } else {
     files = await driveFiles(source, (n) => send('scan-progress', { count: n }));
   }
-  for (const f of files) { f.key = ledgerKey(f); f.imported = store.isImported(f.key); }
+  // A photo counts as imported only while its copy is still in the folder.
+  // If the drive it went to isn't plugged in, it's assumed to still be there.
+  const gone = [];
+  for (const f of files) {
+    f.key = ledgerKey(f);
+    const saved = store.savedPath(f.key);
+    if (saved === undefined) f.imported = false;
+    else if (!saved) f.imported = true;
+    else if (stillThere(saved)) f.imported = true;
+    else { f.imported = false; gone.push(f.key); }
+  }
+  if (gone.length) store.forget(gone);
   const shots = Grouping.shotsFromFiles(files);
   scan = { source, shots };
   const fresh = shots.filter((s) => !s.imported);
@@ -278,7 +322,7 @@ async function startImport({ sourceId, events }) {
   } finally {
     importer = null;
   }
-  store.markImported(result.doneKeys);
+  store.markImported(result.doneItems);
   for (const shot of scan.shots) if (shot.files.every((f) => result.doneKeys.includes(f.key) || f.imported)) shot.imported = true;
 
   const label = (source.serial && st.cameraNicknames[source.serial]) || source.name;
@@ -396,6 +440,7 @@ function registerIpc() {
     return publicSettings();
   });
   ipcMain.handle('open-path', (e, p) => shell.openPath(p));
+  ipcMain.handle('clear-history', (e, id) => { store.clearHistory(id || null); return store.history; });
   ipcMain.handle('sound-url', () => {
     const f = store.settings.soundFile;
     return f && fs.existsSync(f) ? `file:///${f.replace(/\\/g, '/').replace(/^\/+/, '')}` : '';
@@ -410,6 +455,7 @@ app.whenReady().then(() => {
   store = new Store(app.getPath('userData'), app.getPath('pictures'));
   helper = new CameraHelper(helperPath());
   registerIpc();
+  try { locateOldImports(); } catch (e) { /* not important */ }
   createWindow();
   createTray();
   applyLoginItem();

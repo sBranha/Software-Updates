@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('api', {
   chooseFolder: (current) => ipcRenderer.invoke('choose-folder', current),
   chooseSound: () => ipcRenderer.invoke('choose-sound'),
   openPath: (p) => ipcRenderer.invoke('open-path', p),
+  clearHistory: (id) => ipcRenderer.invoke('clear-history', id),
   soundUrl: () => ipcRenderer.invoke('sound-url'),
   flickrBegin: (key, secret) => ipcRenderer.invoke('flickr-begin', { key, secret }),
   flickrFinish: (code) => ipcRenderer.invoke('flickr-finish', code),
