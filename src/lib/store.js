@@ -32,7 +32,7 @@ function defaultSettings(picturesDir) {
     customPattern: 'yyyy.MM.dd',
     useCustomPattern: false,
     cameraNicknames: {},
-    thumbSize: 44,
+    thumbSize: 56,
     soundOn: true,
     soundFile: '',
     soundName: 'Default chime',
@@ -40,7 +40,10 @@ function defaultSettings(picturesDir) {
     openFolderWhenDone: false,
     startWithWindows: true,
     keepInTray: true,
-    lowBatteryWarning: 25
+    lowBatteryWarning: 25,
+    flickrOn: false,
+    flickrPrivacy: 'private',
+    flickr: null
   };
 }
 
@@ -50,11 +53,31 @@ class Store {
     this.files = {
       settings: path.join(dir, 'settings.json'),
       history: path.join(dir, 'history.json'),
-      ledger: path.join(dir, 'imported.json')
+      ledger: path.join(dir, 'imported.json'),
+      flickr: path.join(dir, 'flickr-uploaded.json')
     };
     this.settings = Object.assign(defaultSettings(picturesDir), readJson(this.files.settings, {}));
     this.history = readJson(this.files.history, []);
     this.ledger = new Set(readJson(this.files.ledger, []));
+    this.flickrMap = readJson(this.files.flickr, {});
+  }
+
+  updateHistory(id, patch) {
+    this.history = this.history.map((h) => (h.id === id ? Object.assign({}, h, patch) : h));
+    writeJson(this.files.history, this.history);
+  }
+
+  // Remembers which files are already on Flickr, so a stopped upload can pick up where it left off.
+  flickrLedger() {
+    const map = this.flickrMap;
+    const keyOf = (f) => String(f).toLowerCase();
+    return {
+      get: (f) => (map[keyOf(f)] || {}).id || null,
+      set: (f, id) => { map[keyOf(f)] = { id, album: false }; },
+      inAlbum: (f) => !!(map[keyOf(f)] || {}).album,
+      markAlbum: (f) => { if (map[keyOf(f)]) map[keyOf(f)].album = true; },
+      save: () => writeJson(this.files.flickr, map)
+    };
   }
 
   setSettings(patch) {

@@ -77,7 +77,7 @@ class Importer {
 
   async run(items) {
     const plan = resolveDestinations(items);
-    const result = { copied: 0, skipped: 0, failed: [], backupFailed: 0, bytes: 0, doneKeys: [], cancelled: false };
+    const result = { copied: 0, skipped: 0, failed: [], backupFailed: 0, bytes: 0, doneKeys: [], doneItems: [], cancelled: false };
     const total = plan.length;
     let done = 0;
     const finishOne = (item, ok, message) => {
@@ -86,6 +86,7 @@ class Importer {
         if (item.skip) result.skipped++; else { result.copied++; result.bytes += item.size || 0; setTimes(item.dest, item.date); }
         if (this.backupFolder && !this.backup(item)) result.backupFailed++;
         result.doneKeys.push(item.key);
+        result.doneItems.push({ key: item.key, dest: item.dest, date: item.date, eventIndex: item.eventIndex });
       } else {
         result.failed.push({ name: path.basename(item.src.replace(/\\/g, '/')), message });
       }

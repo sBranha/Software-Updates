@@ -1,5 +1,5 @@
 // Photo Import: main process.
-const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, Notification, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, Notification, nativeImage, safeStorage } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { Store } = require('./lib/store');
@@ -7,6 +7,8 @@ const Naming = require('./lib/naming');
 const Grouping = require('./lib/grouping');
 const { listDcimDrives, driveFiles, CameraHelper } = require('./sources');
 const { Importer } = require('./importer');
+const { ThumbJob } = require('./thumbs');
+const { Flickr, FlickrUpload } = require('./flickr');
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -21,6 +23,10 @@ const sources = new Map(); // id -> source
 let cameraDevices = [];
 let scan = null; // { source, shots, files }
 let importer = null;
+let thumbJob = null;
+let flickrJob = null;
+let flickrState = null; // { done, total, album, failed, finished }
+let flickrPending = null; // request token while signing in
 
 const startHidden = process.argv.includes('--hidden');
 
@@ -135,7 +141,7 @@ async function onDevices(devices) {
         const info = await helper.info(d.id);
         infoCache.set(d.id, info.storages && info.storages.length ? {
           id: `cam:${d.id}`, kind: 'camera', deviceId: d.id, name: info.name || d.name, model: info.model || d.name,
-          serial: info.serial || '', battery: info.battery, storages: info.storages
+          serial: info.serial || '', battery: info.battery, storages: storageLabels(info.storages)
         } : null);
       } catch (e) {
         infoCache.delete(d.id);
@@ -147,6 +153,43 @@ async function onDevices(devices) {
   for (const id of [...infoCache.keys()]) if (!devices.some((d) => d.id === id)) infoCache.delete(id);
   cameraList = list;
   refreshAll();
+}
+
+// The Z8 names its card slots "Removable storage 10001" / "20001" over USB.
+function storageLabels(names) {
+  return (names || []).map((n, i) => {
+    if (!/removable storage|^storage/i.test(n)) return n;
+    const slot = /(\d)0*1$/.exec(n);
+    return `Card ${slot && slot[1] !== '0' ? slot[1] : i + 1}`;
+  });
+}
+
+// ---------- secrets ----------
+function protect(text) {
+  if (!text) return '';
+  try { if (safeStorage.isEncryptionAvailable()) return 'enc:' + safeStorage.encryptString(text).toString('base64'); } catch (e) { /* fall through */ }
+  return 'raw:' + Buffer.from(text, 'utf8').toString('base64');
+}
+function reveal(value) {
+  if (!value) return '';
+  try {
+    if (value.startsWith('enc:')) return safeStorage.decryptString(Buffer.from(value.slice(4), 'base64'));
+    if (value.startsWith('raw:')) return Buffer.from(value.slice(4), 'base64').toString('utf8');
+  } catch (e) { /* unreadable */ }
+  return '';
+}
+
+function flickrClient() {
+  const f = store.settings.flickr;
+  if (!f || !f.token) return null;
+  return new Flickr({ key: reveal(f.key), secret: reveal(f.secret), token: reveal(f.token), tokenSecret: reveal(f.tokenSecret) });
+}
+
+function publicSettings() {
+  const s = Object.assign({}, store.settings);
+  const f = s.flickr;
+  s.flickr = { connected: !!(f && f.token), username: (f && f.username) || '', hasKey: !!(f && f.key) };
+  return s;
 }
 
 function ledgerKey(f) {
@@ -172,6 +215,13 @@ async function openSource(id) {
   const shots = Grouping.shotsFromFiles(files);
   scan = { source, shots };
   const fresh = shots.filter((s) => !s.imported);
+  if (thumbJob) thumbJob.cancel();
+  thumbJob = new ThumbJob({
+    source, helper, shots: fresh, cacheDir: path.join(app.getPath('userData'), 'thumbs'),
+    onBatch: (batch) => send('thumbs', batch)
+  });
+  const job = thumbJob;
+  setTimeout(() => job.run().catch(() => {}), 50);
   return {
     source: publicSources().find((s) => s.id === id),
     alreadyImported: shots.length - fresh.length,
@@ -186,6 +236,7 @@ async function openSource(id) {
 
 async function startImport({ sourceId, events }) {
   if (importer) throw new Error('An import is already running.');
+  if (thumbJob) { thumbJob.cancel(); thumbJob = null; }
   if (!scan || scan.source.id !== sourceId) throw new Error('Open the camera again and retry.');
   const st = store.settings;
   if (!st.mainFolder) throw new Error('Choose where to save photos in Settings.');
@@ -249,12 +300,46 @@ async function startImport({ sourceId, events }) {
   }
   if (st.openFolderWhenDone && summary[0]) shell.openPath(summary[0].path);
   send('history', store.history);
-  return Object.assign({ entry }, result, { failedList: result.failed.slice(0, 50) });
+  const willUpload = !result.cancelled && st.flickrOn && st.fileTypes !== 'raw' && !!flickrClient();
+  if (willUpload) startFlickr(entry.id, summary, result.doneItems);
+  return Object.assign({ entry, flickr: willUpload }, result, { doneItems: undefined, failedList: result.failed.slice(0, 50) });
+}
+
+function startFlickr(historyId, summary, doneItems) {
+  const client = flickrClient();
+  if (!client || flickrJob) return;
+  const events = summary.map((ev, i) => ({
+    album: ev.folder,
+    files: doneItems
+      .filter((d) => d.eventIndex === i && Naming.kindOf(d.dest) === 'jpeg')
+      .sort((a, b) => new Date(a.date) - new Date(b.date) || (a.dest < b.dest ? -1 : 1))
+      .map((d) => d.dest)
+  })).filter((e) => e.files.length);
+  if (!events.length) return;
+  store.updateHistory(historyId, { flickr: 'Uploading to Flickr' });
+  flickrState = { done: 0, total: events.reduce((n, e) => n + e.files.length, 0), album: events[0].album, failed: 0, finished: false };
+  send('flickr-progress', flickrState);
+  flickrJob = new FlickrUpload({
+    client, privacy: store.settings.flickrPrivacy, ledger: store.flickrLedger(),
+    onProgress: (p) => { flickrState = p; send('flickr-progress', p); }
+  });
+  flickrJob.run(events).then((r) => {
+    const text = r.cancelled ? `Flickr upload stopped (${r.done - r.failed} of ${r.total})`
+      : r.failed ? `Flickr: ${r.total - r.failed} uploaded, ${r.failed} failed${r.lastError ? ' (' + r.lastError + ')' : ''}`
+      : `Uploaded to Flickr: ${r.albums.join(', ')}`;
+    store.updateHistory(historyId, { flickr: text });
+    send('history', store.history);
+    if (store.settings.popupOn && Notification.isSupported()) new Notification({ title: r.failed ? 'Flickr upload finished with problems' : 'Flickr upload finished', body: text }).show();
+  }).catch((e) => {
+    store.updateHistory(historyId, { flickr: `Flickr upload failed: ${e.message}` });
+    send('history', store.history);
+    send('flickr-progress', Object.assign({}, flickrState, { finished: true, error: e.message }));
+  }).finally(() => { flickrJob = null; });
 }
 
 function registerIpc() {
   ipcMain.handle('state', () => ({
-    settings: store.settings, history: store.history, sources: publicSources(),
+    settings: publicSettings(), history: store.history, sources: publicSources(), flickrProgress: flickrState,
     datePresets: Naming.DATE_PRESETS, version: app.getVersion(),
     helperAvailable: helper.available, platform: process.platform
   }));
@@ -262,9 +347,37 @@ function registerIpc() {
   ipcMain.handle('import-start', (e, payload) => startImport(payload));
   ipcMain.handle('import-cancel', () => { if (importer) importer.cancel(); return true; });
   ipcMain.handle('settings-set', (e, patch) => {
-    const s = store.setSettings(patch);
+    delete patch.flickr;
+    store.setSettings(patch);
     if ('startWithWindows' in patch) applyLoginItem();
-    return s;
+    return publicSettings();
+  });
+  ipcMain.handle('flickr-begin', async (e, { key, secret }) => {
+    const k = String(key || '').trim(), s = String(secret || '').trim();
+    if (!k || !s) throw new Error('Enter both the Flickr key and secret.');
+    const client = new Flickr({ key: k, secret: s });
+    const req = await client.requestToken();
+    flickrPending = { key: k, secret: s, token: req.token, tokenSecret: req.secret };
+    await shell.openExternal(req.url);
+    return true;
+  });
+  ipcMain.handle('flickr-finish', async (e, code) => {
+    if (!flickrPending) throw new Error('Click Connect first.');
+    const p = flickrPending;
+    const client = new Flickr({ key: p.key, secret: p.secret });
+    const acc = await client.accessToken(p.token, p.tokenSecret, code);
+    flickrPending = null;
+    store.setSettings({
+      flickrOn: true,
+      flickr: { key: protect(p.key), secret: protect(p.secret), token: protect(acc.token), tokenSecret: protect(acc.tokenSecret), username: acc.username, nsid: acc.nsid }
+    });
+    return publicSettings();
+  });
+  ipcMain.handle('flickr-disconnect', () => { store.setSettings({ flickr: null, flickrOn: false }); return publicSettings(); });
+  ipcMain.handle('flickr-cancel', () => { if (flickrJob) flickrJob.cancel(); return true; });
+  ipcMain.handle('open-external', (e, url) => {
+    if (/^https:\/\/(www\.)?flickr\.com\//.test(url)) shell.openExternal(url);
+    return true;
   });
   ipcMain.handle('choose-folder', async (e, current) => {
     const r = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'], defaultPath: current || undefined });
@@ -279,7 +392,8 @@ function registerIpc() {
     const dest = path.join(dir, `completion${path.extname(src).toLowerCase()}`);
     for (const f of fs.readdirSync(dir)) if (f.startsWith('completion')) fs.unlinkSync(path.join(dir, f));
     fs.copyFileSync(src, dest);
-    return store.setSettings({ soundFile: dest, soundName: path.basename(src) });
+    store.setSettings({ soundFile: dest, soundName: path.basename(src) });
+    return publicSettings();
   });
   ipcMain.handle('open-path', (e, p) => shell.openPath(p));
   ipcMain.handle('sound-url', () => {

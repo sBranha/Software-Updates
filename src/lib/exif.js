@@ -81,6 +81,45 @@ function dateFromBuffer(buf) {
   return null;
 }
 
+// The small preview JPEG that cameras store inside each JPEG (EXIF IFD1).
+function thumbnailFromBuffer(buf) {
+  const t = tiffStart(buf);
+  if (t < 0 || t + 8 > buf.length) return null;
+  const le = buf[t] === 0x49;
+  const u16 = (o) => (le ? buf.readUInt16LE(o) : buf.readUInt16BE(o));
+  const u32 = (o) => (le ? buf.readUInt32LE(o) : buf.readUInt32BE(o));
+  try {
+    const ifd0 = t + u32(t + 4);
+    const n0 = u16(ifd0);
+    const next = u32(ifd0 + 2 + n0 * 12);
+    if (!next) return null;
+    const ifd1 = t + next;
+    if (ifd1 + 2 > buf.length) return null;
+    const n1 = u16(ifd1);
+    let off = 0, len = 0;
+    for (let i = 0; i < n1; i++) {
+      const e = ifd1 + 2 + i * 12;
+      if (e + 12 > buf.length) break;
+      const tag = u16(e);
+      if (tag === 0x0201) off = u32(e + 8);
+      if (tag === 0x0202) len = u32(e + 8);
+    }
+    if (!off || !len || t + off + len > buf.length) return null;
+    const jpg = buf.subarray(t + off, t + off + len);
+    return jpg[0] === 0xff && jpg[1] === 0xd8 ? Buffer.from(jpg) : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function thumbnail(file) {
+  try {
+    return thumbnailFromBuffer(readHead(file));
+  } catch (e) {
+    return null;
+  }
+}
+
 function captureDate(file) {
   try {
     return dateFromBuffer(readHead(file));
@@ -89,4 +128,4 @@ function captureDate(file) {
   }
 }
 
-module.exports = { captureDate, dateFromBuffer, parseDate };
+module.exports = { captureDate, dateFromBuffer, parseDate, thumbnail, thumbnailFromBuffer };

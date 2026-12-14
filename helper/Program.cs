@@ -8,6 +8,9 @@
 //   CameraHelper copy  <deviceId> <plan.json>
 //        plan.json = [{"src":"\\Card 1\\DCIM\\...","dest":"C:\\...\\DSC_0001.NEF"}, ...]
 //        -> {"type":"copied","index":n,"bytes":b} or {"type":"failed","index":n,"message":"..."}, then {"type":"done"}
+//   CameraHelper thumbs <deviceId> <plan.json>
+//        same plan shape; saves the camera's small preview of each photo
+//        -> {"type":"thumb","index":n} or {"type":"nothumb","index":n}, then {"type":"done"}
 
 using System.Reflection;
 using System.Text;
@@ -52,6 +55,8 @@ public static class Program
                     return 0;
                 case "copy":
                     return Copy(Arg(args, 1), Arg(args, 2));
+                case "thumbs":
+                    return Thumbs(Arg(args, 1), Arg(args, 2));
                 default:
                     Console.Error.WriteLine("usage: CameraHelper watch | list | info <id> | files <id> | copy <id> <plan.json>");
                     return 2;
@@ -212,6 +217,46 @@ public static class Program
     {
         public string Src { get; set; } = "";
         public string Dest { get; set; } = "";
+    }
+
+    static int Thumbs(string id, string planPath)
+    {
+        var plan = JsonSerializer.Deserialize<List<PlanItem>>(File.ReadAllText(planPath, Encoding.UTF8), Json)
+                   ?? new List<PlanItem>();
+        var d = Find(id);
+        var method = d.GetType().GetMethod("DownloadThumbnail", new[] { typeof(string), typeof(Stream) });
+        d.Connect();
+        try
+        {
+            for (var i = 0; i < plan.Count; i++)
+            {
+                var item = plan[i];
+                var temp = item.Dest + ".part";
+                try
+                {
+                    if (method == null) throw new NotSupportedException("No thumbnail support");
+                    Directory.CreateDirectory(Path.GetDirectoryName(item.Dest)!);
+                    using (var fs = new FileStream(temp, FileMode.Create, FileAccess.Write))
+                    {
+                        method.Invoke(d, new object[] { item.Src, fs });
+                    }
+                    if (new FileInfo(temp).Length < 200) throw new InvalidDataException("Empty thumbnail");
+                    File.Move(temp, item.Dest, true);
+                    Out(new { type = "thumb", index = i });
+                }
+                catch
+                {
+                    try { if (File.Exists(temp)) File.Delete(temp); } catch { }
+                    Out(new { type = "nothumb", index = i });
+                }
+            }
+            Out(new { type = "done" });
+            return 0;
+        }
+        finally
+        {
+            d.Disconnect();
+        }
     }
 
     static int Copy(string id, string planPath)

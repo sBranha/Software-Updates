@@ -10,8 +10,13 @@ contextBridge.exposeInMainWorld('api', {
   chooseSound: () => ipcRenderer.invoke('choose-sound'),
   openPath: (p) => ipcRenderer.invoke('open-path', p),
   soundUrl: () => ipcRenderer.invoke('sound-url'),
+  flickrBegin: (key, secret) => ipcRenderer.invoke('flickr-begin', { key, secret }),
+  flickrFinish: (code) => ipcRenderer.invoke('flickr-finish', code),
+  flickrDisconnect: () => ipcRenderer.invoke('flickr-disconnect'),
+  flickrCancel: () => ipcRenderer.invoke('flickr-cancel'),
+  openExternal: (url) => ipcRenderer.invoke('open-external', url),
   on: (channel, fn) => {
-    const allowed = ['sources', 'scan-progress', 'import-progress', 'import-started', 'history'];
+    const allowed = ['sources', 'scan-progress', 'import-progress', 'import-started', 'history', 'thumbs', 'flickr-progress'];
     if (!allowed.includes(channel)) return;
     ipcRenderer.on(channel, (e, payload) => fn(payload));
   }
