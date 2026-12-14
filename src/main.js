@@ -6,6 +6,7 @@ const { Store } = require('./lib/store');
 const Naming = require('./lib/naming');
 const Grouping = require('./lib/grouping');
 const { listDcimDrives, driveFiles, CameraHelper } = require('./sources');
+const { folderJpegs } = require('./lib/folders');
 const { Importer } = require('./importer');
 const { ThumbJob } = require('./thumbs');
 const { Flickr, FlickrUpload } = require('./flickr');
@@ -350,8 +351,6 @@ async function startImport({ sourceId, events }) {
 }
 
 function startFlickr(historyId, summary, doneItems) {
-  const client = flickrClient();
-  if (!client || flickrJob) return;
   const events = summary.map((ev, i) => ({
     album: ev.folder,
     files: doneItems
@@ -359,8 +358,25 @@ function startFlickr(historyId, summary, doneItems) {
       .sort((a, b) => new Date(a.date) - new Date(b.date) || (a.dest < b.dest ? -1 : 1))
       .map((d) => d.dest)
   })).filter((e) => e.files.length);
-  if (!events.length) return;
-  store.updateHistory(historyId, { flickr: 'Uploading to Flickr' });
+  runFlickr(historyId, events);
+}
+
+function uploadFolders(historyId, folders) {
+  if (!flickrClient()) throw new Error('Connect Flickr in Settings first.');
+  if (flickrJob) throw new Error('A Flickr upload is already running. Wait for it to finish.');
+  const events = folders
+    .map((f) => ({ album: Naming.sanitize(f.album || path.basename(f.path)), files: fs.existsSync(f.path) ? folderJpegs(f.path) : [] }))
+    .filter((e) => e.files.length);
+  const total = events.reduce((n, e) => n + e.files.length, 0);
+  if (!total) throw new Error(folders.some((f) => fs.existsSync(f.path)) ? 'There are no JPEGs in that folder. Flickr only takes JPEGs.' : 'That folder is no longer on this computer.');
+  runFlickr(historyId, events);
+  return { total, albums: events.map((e) => e.album) };
+}
+
+function runFlickr(historyId, events) {
+  const client = flickrClient();
+  if (!client || flickrJob || !events.length) return;
+  if (historyId) store.updateHistory(historyId, { flickr: 'Uploading to Flickr' });
   flickrState = { done: 0, total: events.reduce((n, e) => n + e.files.length, 0), album: events[0].album, failed: 0, finished: false };
   send('flickr-progress', flickrState);
   flickrJob = new FlickrUpload({
@@ -371,11 +387,11 @@ function startFlickr(historyId, summary, doneItems) {
     const text = r.cancelled ? `Flickr upload stopped (${r.done - r.failed} of ${r.total})`
       : r.failed ? `Flickr: ${r.total - r.failed} uploaded, ${r.failed} failed${r.lastError ? ' (' + r.lastError + ')' : ''}`
       : `Uploaded to Flickr: ${r.albums.join(', ')}`;
-    store.updateHistory(historyId, { flickr: text });
+    if (historyId) store.updateHistory(historyId, { flickr: text });
     send('history', store.history);
     if (store.settings.popupOn && Notification.isSupported()) new Notification({ title: r.failed ? 'Flickr upload finished with problems' : 'Flickr upload finished', body: text }).show();
   }).catch((e) => {
-    store.updateHistory(historyId, { flickr: `Flickr upload failed: ${e.message}` });
+    if (historyId) store.updateHistory(historyId, { flickr: `Flickr upload failed: ${e.message}` });
     send('history', store.history);
     send('flickr-progress', Object.assign({}, flickrState, { finished: true, error: e.message }));
   }).finally(() => { flickrJob = null; });
@@ -418,6 +434,16 @@ function registerIpc() {
     return publicSettings();
   });
   ipcMain.handle('flickr-disconnect', () => { store.setSettings({ flickr: null, flickrOn: false }); return publicSettings(); });
+  ipcMain.handle('flickr-upload-history', (e, id) => {
+    const h = store.history.find((x) => x.id === id);
+    if (!h) throw new Error('That import is no longer in the history.');
+    return uploadFolders(id, (h.folders || []).map((f) => ({ album: f.folder, path: f.path })));
+  });
+  ipcMain.handle('flickr-upload-folder', async () => {
+    const r = await dialog.showOpenDialog(win, { title: 'Choose a folder to upload to Flickr', properties: ['openDirectory', 'multiSelections'], defaultPath: store.settings.mainFolder || undefined });
+    if (r.canceled || !r.filePaths.length) return null;
+    return uploadFolders(null, r.filePaths.map((p) => ({ path: p })));
+  });
   ipcMain.handle('flickr-cancel', () => { if (flickrJob) flickrJob.cancel(); return true; });
   ipcMain.handle('open-external', (e, url) => {
     if (/^https:\/\/(www\.)?flickr\.com\//.test(url)) shell.openExternal(url);

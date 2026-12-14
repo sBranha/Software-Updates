@@ -15,6 +15,8 @@ contextBridge.exposeInMainWorld('api', {
   flickrFinish: (code) => ipcRenderer.invoke('flickr-finish', code),
   flickrDisconnect: () => ipcRenderer.invoke('flickr-disconnect'),
   flickrCancel: () => ipcRenderer.invoke('flickr-cancel'),
+  flickrUploadHistory: (id) => ipcRenderer.invoke('flickr-upload-history', id),
+  flickrUploadFolder: () => ipcRenderer.invoke('flickr-upload-folder'),
   openExternal: (url) => ipcRenderer.invoke('open-external', url),
   on: (channel, fn) => {
     const allowed = ['sources', 'scan-progress', 'import-progress', 'import-started', 'history', 'thumbs', 'flickr-progress'];

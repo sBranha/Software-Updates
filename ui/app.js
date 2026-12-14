@@ -257,9 +257,12 @@
   }
 
   function renderHistory() {
+    const connected = !!(S.settings.flickr && S.settings.flickr.connected);
+    const busy = !!(S.flickr && !S.flickr.finished);
     const rows = S.history.map((h) => {
       const when = new Date(h.when);
-      const folders = (h.folders || []).map((f, i) => `<button class="btn" style="min-height:34px" data-act="open-path" data-arg="${esc(f.path)}">Open ${esc(f.folder)}</button>`).join('');
+      const folders = (h.folders || []).map((f, i) => `<button class="btn" style="min-height:34px" data-act="open-path" data-arg="${esc(f.path)}">Open ${esc(f.folder)}</button>`).join('')
+        + (connected ? `<button class="btn" style="min-height:34px" data-act="flickr-history" data-arg="${esc(h.id)}" ${busy ? 'disabled' : ''}>${FLICKR_DOTS} Upload to Flickr</button>` : '');
       const color = h.status === 'Imported' ? '#3ddc84' : '#ffd23f';
       return `<div class="panel hist"><div class="row" style="justify-content:space-between">
         <div><div class="title">${esc((h.folders || []).map((f) => f.folder).join(' + '))}</div>
@@ -269,7 +272,10 @@
         ${h.flickr ? `<div class="sub">${esc(h.flickr)}</div>` : ''}
         <div class="row" style="gap:8px">${folders}</div></div>`;
     }).join('');
-    $screen.innerHTML = `<div class="wrap"><div class="row" style="justify-content:space-between"><h2>Import history</h2>${S.history.length ? '<button class="btn" data-act="clear-history">Clear history</button>' : ''}</div>
+    $screen.innerHTML = `<div class="wrap"><div class="row" style="justify-content:space-between"><h2>Import history</h2>
+      <div class="row" style="gap:8px">${connected ? `<button class="btn" data-act="flickr-folder" ${busy ? 'disabled' : ''}>${FLICKR_DOTS} Upload a folder to Flickr</button>` : ''}${S.history.length ? '<button class="btn" data-act="clear-history">Clear history</button>' : ''}</div></div>
+      ${S.flickr ? flickrPanel() : ''}
+      ${connected ? '<div class="sub">Uploads skip photos that are already on Flickr, so nothing is doubled. Albums are named after the folder.</div>' : ''}
       ${S.history.length ? '<div class="sub">Clearing history only removes this list. Your photos and folders stay where they are, and photos already imported are still skipped.</div>' : ''}${rows || '<div class="panel sub">No imports yet. They show up here after your first one.</div>'}</div>`;
   }
 
@@ -470,6 +476,14 @@
       S.history = await api.clearHistory(); render();
     },
     'remove-history': async (id) => { S.history = await api.clearHistory(id); render(); },
+    'flickr-history': async (id) => {
+      try { const r = await api.flickrUploadHistory(id); toast('Uploading to Flickr', `${fmtNum(r.total)} JPEGs to ${r.albums.join(', ')}. Ones already there are skipped.`); }
+      catch (e) { toast('Could not upload', cleanError(e), false); }
+    },
+    'flickr-folder': async () => {
+      try { const r = await api.flickrUploadFolder(); if (r) toast('Uploading to Flickr', `${fmtNum(r.total)} JPEGs to ${r.albums.join(', ')}. Ones already there are skipped.`); }
+      catch (e) { toast('Could not upload', cleanError(e), false); }
+    },
     'goto-settings': () => { S.screen = 'settings'; render(); },
     'flickr-keypage': () => api.openExternal('https://www.flickr.com/services/apps/create/apply/'),
     'flickr-privacy': (k) => save({ flickrPrivacy: k }),
@@ -569,7 +583,7 @@
   });
   api.on('flickr-progress', (p) => {
     S.flickr = p;
-    if ((S.view === 'done' || S.view === 'waiting') && S.screen === 'import') render();
+    if (((S.view === 'done' || S.view === 'waiting') && S.screen === 'import') || S.screen === 'history') render();
   });
   api.on('history', (h) => { S.history = h; if (S.screen === 'history') render(); });
 

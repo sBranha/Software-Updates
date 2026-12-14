@@ -1,7 +1,7 @@
 {
   "name": "photo-import",
   "productName": "Photo Import",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Plug in your camera, click the event, and your photos land in dated, named folders.",
   "main": "src/main.js",
   "author": "sBranha",
