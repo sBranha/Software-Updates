@@ -8,7 +8,7 @@
     settings: {}, history: [], sources: [], datePresets: [], version: '', platform: '',
     screen: 'import', view: 'waiting', sourceId: null, scanCount: 0, scan: null,
     manual: [], selected: null, activeEvent: 0, eventCats: {}, adding: false, draft: '',
-    battDismissed: false, progress: null, importEvents: [], result: null, error: '', thumbs: {}, flickr: null, flickrCode: '', flickrKey: '', flickrSecret: '', flickrStep: '', flickrBusy: false
+    battDismissed: false, progress: null, importEvents: [], result: null, error: '', thumbs: {}, devices: [], flickr: null, flickrCode: '', flickrKey: '', flickrSecret: '', flickrStep: '', flickrBusy: false
   };
 
   // ---------- helpers ----------
@@ -88,6 +88,10 @@
       <div class="sub" style="max-width:460px">${S.sources.length ? 'Pick a camera or memory card.' : 'Connect your camera by USB and turn it on, or insert a memory card. Photo Import opens it automatically.'}</div>
       ${S.error ? `<div class="alert" style="max-width:460px">${esc(S.error)}</div>` : ''}
       <div class="source-list">${list}</div>
+      ${!S.sources.length && S.devices.some((d) => !/^Ready/.test(d.status)) ? `<div class="panel" style="width:min(460px,100%);text-align:left">
+        <div class="title">Windows sees: ${esc(S.devices.filter((d) => !/^Ready/.test(d.status)).map((d) => d.name).join(', '))}</div>
+        <div class="sub">${esc(S.devices.filter((d) => !/^Ready/.test(d.status)).map((d) => d.status).join('; '))}. If it's your camera, set its USB Connection to MTP or Mass Storage, then click Check again.</div>
+        <div class="row"><button class="btn" data-act="recheck">Check again</button><button class="btn" data-act="goto-settings">Details</button></div></div>` : ''}
       ${S.flickr && !S.flickr.finished ? `<div style="width:min(460px,100%)">${flickrPanel()}</div>` : ''}
       ${S.platform === 'win32' && !S.helperAvailable ? '<div class="sub">USB camera support is missing from this install. Memory cards still work.</div>' : ''}
     </div>`;
@@ -298,6 +302,8 @@
     $screen.innerHTML = `<div class="wrap">
       <h2>Settings</h2>
       <div class="panel"><div class="title">Cameras</div><div class="sub">Each camera is recognized by its serial number.</div>${camRows}</div>
+      <div class="panel"><div class="row" style="justify-content:space-between"><div><div class="title">USB devices Windows sees</div><div class="sub">What Photo Import found on each one. Useful if a camera isn't recognized.</div></div><button class="btn" data-act="recheck">Check again</button></div>
+        ${S.devices.length ? S.devices.map((d) => `<div style="border-top:1px solid var(--line);padding-top:10px"><div class="row" style="justify-content:space-between"><b>${esc(d.name)}</b><span style="font-size:12px;font-weight:700;color:${/^Ready/.test(d.status) ? '#3ddc84' : '#ffd23f'}">${esc(d.status)}</span></div>${d.detail ? `<div class="sub" style="overflow-wrap:anywhere">${esc(d.detail)}</div>` : ''}</div>`).join('') : '<div class="sub">No cameras or phones are connected by USB right now.</div>'}</div>
       <div class="panel"><div class="setting"><div class="grow"><div class="title">Save folders to</div><div class="sub">${esc(st.mainFolder || 'Not set')}</div></div><button class="btn" data-act="choose-main">Browse…</button></div></div>
       ${sw('backupOn', 'Backup copy', 'Copy every import to a second drive too.', `<div class="setting"><div class="grow sub">Backup folder: <b style="color:var(--text)">${esc(st.backupFolder || 'Not chosen yet')}</b></div><button class="btn" data-act="choose-backup">Browse…</button></div>`)}
       ${sw('splitOn', 'Split a card into events', 'Starts a new event at long breaks in your shooting. You can always split by hand too.', `<div class="row"><span class="sub">New event after a gap of</span><div class="seg">${[1, 2, 3, 6].map((h) => `<button class="${st.gapHours === h ? 'on' : ''}" data-act="gap" data-arg="${h}">${h} hr</button>`).join('')}</div></div>`)}
@@ -484,6 +490,7 @@
       try { const r = await api.flickrUploadFolder(); if (r) toast('Uploading to Flickr', `${fmtNum(r.total)} JPEGs to ${r.albums.join(', ')}. Ones already there are skipped.`); }
       catch (e) { toast('Could not upload', cleanError(e), false); }
     },
+    'recheck': async () => { await api.recheckDevices(); toast('Checking again', 'Give it a few seconds.'); },
     'goto-settings': () => { S.screen = 'settings'; render(); },
     'flickr-keypage': () => api.openExternal('https://www.flickr.com/services/apps/create/apply/'),
     'flickr-privacy': (k) => save({ flickrPrivacy: k }),
@@ -585,12 +592,17 @@
     S.flickr = p;
     if (((S.view === 'done' || S.view === 'waiting') && S.screen === 'import') || S.screen === 'history') render();
   });
+  api.on('devices', (list) => {
+    S.devices = list || [];
+    if (S.screen === 'settings' || (S.screen === 'import' && S.view === 'waiting')) render();
+  });
   api.on('history', (h) => { S.history = h; if (S.screen === 'history') render(); });
 
   api.state().then((st) => {
     S.flickr = st.flickrProgress;
     Object.assign(S, { settings: st.settings, history: st.history, sources: st.sources, datePresets: st.datePresets, version: 'v' + st.version, platform: st.platform, helperAvailable: st.helperAvailable });
     document.getElementById('version').textContent = S.version;
+    api.devices().then((d) => { S.devices = d || []; if (S.screen === 'settings' || S.view === 'waiting') render(); });
     if (S.sources.length === 1) openSource(S.sources[0].id); else render();
   });
 })();

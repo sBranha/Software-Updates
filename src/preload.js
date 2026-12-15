@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld('api', {
   chooseSound: () => ipcRenderer.invoke('choose-sound'),
   openPath: (p) => ipcRenderer.invoke('open-path', p),
   clearHistory: (id) => ipcRenderer.invoke('clear-history', id),
+  devices: () => ipcRenderer.invoke('devices'),
+  recheckDevices: () => ipcRenderer.invoke('devices-recheck'),
   soundUrl: () => ipcRenderer.invoke('sound-url'),
   flickrBegin: (key, secret) => ipcRenderer.invoke('flickr-begin', { key, secret }),
   flickrFinish: (code) => ipcRenderer.invoke('flickr-finish', code),
@@ -19,7 +21,7 @@ contextBridge.exposeInMainWorld('api', {
   flickrUploadFolder: () => ipcRenderer.invoke('flickr-upload-folder'),
   openExternal: (url) => ipcRenderer.invoke('open-external', url),
   on: (channel, fn) => {
-    const allowed = ['sources', 'scan-progress', 'import-progress', 'import-started', 'history', 'thumbs', 'flickr-progress'];
+    const allowed = ['sources', 'scan-progress', 'import-progress', 'import-started', 'history', 'thumbs', 'flickr-progress', 'devices'];
     if (!allowed.includes(channel)) return;
     ipcRenderer.on(channel, (e, payload) => fn(payload));
   }

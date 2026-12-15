@@ -131,27 +131,46 @@ function pollDrives() {
   refreshAll();
 }
 
-const infoCache = new Map(); // deviceId -> source or null (not a camera)
+const infoCache = new Map(); // deviceId -> { state: 'pending'|'camera'|'none'|'error', source, at }
+const deviceStatus = new Map(); // deviceId -> what the app saw, for Settings > Devices
+const RETRY_MS = 10000;
+
+function sendDevices() { send('devices', [...deviceStatus.values()]); }
+
 async function onDevices(devices) {
   cameraDevices = devices;
   const list = [];
   for (const d of devices) {
-    if (!infoCache.has(d.id)) {
-      infoCache.set(d.id, 'pending');
+    const c = infoCache.get(d.id);
+    // Check new devices, and re-check ones that had no photos or failed (the card may not have been ready).
+    const tries = c ? c.tries || 0 : 0;
+    if (!c || (c.state !== 'pending' && c.state !== 'camera' && tries < 6 && Date.now() - c.at > RETRY_MS)) {
+      infoCache.set(d.id, { state: 'pending', at: Date.now(), tries: tries + 1 });
+      if (!deviceStatus.has(d.id)) deviceStatus.set(d.id, { id: d.id, name: d.name || d.description || 'USB device', status: 'Checking…', detail: '' });
       try {
         const info = await helper.info(d.id);
-        infoCache.set(d.id, info.storages && info.storages.length ? {
-          id: `cam:${d.id}`, kind: 'camera', deviceId: d.id, name: info.name || d.name, model: info.model || d.name,
-          serial: info.serial || '', battery: info.battery, storages: storageLabels(info.storages)
-        } : null);
+        if (info.storages && info.storages.length) {
+          const source = {
+            id: `cam:${d.id}`, kind: 'camera', deviceId: d.id, name: info.name || d.name, model: info.model || d.name,
+            serial: info.serial || '', battery: info.battery, storages: storageLabels(info.storages)
+          };
+          infoCache.set(d.id, { state: 'camera', source, at: Date.now() });
+          deviceStatus.set(d.id, { id: d.id, name: info.model || d.name, status: 'Ready: photos found', detail: storageLabels(info.storages).join(', ') });
+        } else {
+          infoCache.set(d.id, { state: 'none', at: Date.now(), tries: tries + 1 });
+          const folders = (info.folders || []).join('; ');
+          deviceStatus.set(d.id, { id: d.id, name: info.model || d.name, status: 'No DCIM photo folder found', detail: folders ? `Folders it shows: ${folders}` : 'It shows no folders. Check the camera\'s USB Connection setting (MTP or Mass Storage).' });
+        }
       } catch (e) {
-        infoCache.delete(d.id);
+        infoCache.set(d.id, { state: 'error', at: Date.now(), tries: tries + 1 });
+        deviceStatus.set(d.id, { id: d.id, name: d.name || 'USB device', status: 'Could not open it', detail: String(e.message || e).slice(0, 300) });
       }
+      sendDevices();
     }
     const v = infoCache.get(d.id);
-    if (v && v !== 'pending') list.push(v);
+    if (v && v.state === 'camera') list.push(v.source);
   }
-  for (const id of [...infoCache.keys()]) if (!devices.some((d) => d.id === id)) infoCache.delete(id);
+  for (const id of [...infoCache.keys()]) if (!devices.some((d) => d.id === id)) { infoCache.delete(id); deviceStatus.delete(id); sendDevices(); }
   cameraList = list;
   refreshAll();
 }
@@ -466,6 +485,13 @@ function registerIpc() {
     return publicSettings();
   });
   ipcMain.handle('open-path', (e, p) => shell.openPath(p));
+  ipcMain.handle('devices', () => [...deviceStatus.values()]);
+  ipcMain.handle('devices-recheck', () => {
+    for (const [id, c] of [...infoCache.entries()]) if (c.state !== 'camera' && c.state !== 'pending') infoCache.delete(id);
+    onDevices(cameraDevices).catch(() => {});
+    pollDrives();
+    return true;
+  });
   ipcMain.handle('clear-history', (e, id) => { store.clearHistory(id || null); return store.history; });
   ipcMain.handle('sound-url', () => {
     const f = store.settings.soundFile;

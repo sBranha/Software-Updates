@@ -115,23 +115,46 @@ public static class Program
         MediaDevice.GetDevices().FirstOrDefault(d => d.DeviceId == id)
         ?? throw new InvalidOperationException("The camera is no longer connected.");
 
+    static string[] Dirs(MediaDevice d, string path)
+    {
+        try { return d.GetDirectories(path) ?? Array.Empty<string>(); }
+        catch { return Array.Empty<string>(); }
+    }
+
+    static string LastPart(string path) => path.TrimEnd('\\').Split('\\').Last();
+
+    // Finds DCIM folders: at the top, inside each storage (card slot), or one level deeper.
+    // Names are compared without regard to upper/lower case.
     static List<(string name, string dcim)> Storages(MediaDevice d)
     {
         var result = new List<(string, string)>();
-        foreach (var dir in d.GetDirectories(@"\"))
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        void Add(string label, string dcim)
         {
-            try
+            if (seen.Add(dcim)) result.Add((label, dcim));
+        }
+        foreach (var top in Dirs(d, @"\"))
+        {
+            if (LastPart(top).Equals("DCIM", StringComparison.OrdinalIgnoreCase)) { Add("Card", top); continue; }
+            foreach (var child in Dirs(d, top))
             {
-                var dcim = dir.TrimEnd('\\') + @"\DCIM";
-                if (d.DirectoryExists(dcim))
-                    result.Add((dir.Trim('\\'), dcim));
-            }
-            catch
-            {
-                // A storage that can't be read (empty slot) is skipped.
+                if (LastPart(child).Equals("DCIM", StringComparison.OrdinalIgnoreCase)) { Add(LastPart(top), child); continue; }
+                foreach (var grand in Dirs(d, child))
+                    if (LastPart(grand).Equals("DCIM", StringComparison.OrdinalIgnoreCase)) Add(LastPart(top), grand);
             }
         }
         return result;
+    }
+
+    static List<string> TopFolders(MediaDevice d)
+    {
+        var list = new List<string>();
+        foreach (var top in Dirs(d, @"\"))
+        {
+            var kids = Dirs(d, top).Select(LastPart).Take(6);
+            list.Add(LastPart(top) + (kids.Any() ? " (" + string.Join(", ", kids) + ")" : ""));
+        }
+        return list;
     }
 
     static object Info(string id)
@@ -152,7 +175,8 @@ public static class Program
                 model = Str(d, "Model") ?? Str(d, "FriendlyName") ?? "Camera",
                 serial = Str(d, "SerialNumber") ?? "",
                 battery,
-                storages = Storages(d).Select(s => s.name).ToList()
+                storages = Storages(d).Select(s => s.name).ToList(),
+                folders = TopFolders(d)
             };
         }
         finally
