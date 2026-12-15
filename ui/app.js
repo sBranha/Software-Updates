@@ -9,7 +9,7 @@
     screen: 'import', view: 'waiting', sourceId: null, scanCount: 0, scan: null,
     manual: [], selected: null, activeEvent: 0, eventCats: {}, adding: false, draft: '',
     battDismissed: false, progress: null, importEvents: [], result: null, error: '', thumbs: {}, devices: [], flickr: null, flickrCode: '', flickrKey: '', flickrSecret: '', flickrStep: '', flickrBusy: false,
-    cloud: {}, cloudForm: {}
+    cloud: {}, cloudForm: {}, update: null
   };
 
   // ---------- helpers ----------
@@ -64,7 +64,40 @@
   }
 
   // ---------- screens ----------
+  function renderUpdateBar() {
+    const bar = document.getElementById('update-bar');
+    if (!bar) return;
+    const u = S.update;
+    const show = u && (u.state === 'ready' || u.state === 'available');
+    bar.hidden = !show;
+    if (!show) return;
+    bar.innerHTML = u.state === 'ready'
+      ? `<img src="logo.svg" width="20" height="20" alt=""><div class="grow"><b>CapturePace ${esc(u.latest)} is ready.</b> <span class="sub">${S.settings.autoUpdate === false ? 'It installs when you restart.' : 'It installs by itself next time CapturePace is closed or idle.'}</span></div><button class="btn primary" data-act="update-install">Restart now</button>`
+      : `<img src="logo.svg" width="20" height="20" alt=""><div class="grow"><b>CapturePace ${esc(u.latest)} is out.</b> <span class="sub">Download it and drag it into Applications to update.</span></div><button class="btn primary" data-act="update-download">Download</button>`;
+  }
+
+  function updateSettings() {
+    const u = S.update || { state: 'idle' };
+    const mac = S.platform === 'darwin';
+    const status = {
+      idle: 'Checks for updates when CapturePace starts and every few hours.',
+      checking: 'Checking for updates…',
+      latest: `You have the newest version.`,
+      available: `Version ${u.latest} is out.`,
+      downloading: `Downloading version ${u.latest}… ${u.percent || 0}%`,
+      ready: `Version ${u.latest} is downloaded and ready to install.`,
+      error: `Couldn't check: ${u.message || 'unknown problem'}`
+    }[u.state] || '';
+    const on = S.settings.autoUpdate !== false;
+    return `<div class="panel"><div class="setting"><img src="logo.svg" width="24" height="24" alt=""><div class="grow"><div class="title">Updates</div><div class="sub">CapturePace ${esc(S.version)} · ${esc(status)}</div></div>
+      ${u.state === 'ready' ? '<button class="btn primary" data-act="update-install">Restart now</button>' : u.state === 'available' ? '<button class="btn primary" data-act="update-download">Download</button>' : `<button class="btn" data-act="update-check" ${u.state === 'checking' || u.state === 'downloading' ? 'disabled' : ''}>Check now</button>`}</div>
+      ${mac ? '<div class="sub">On a Mac, CapturePace tells you when there\'s a new version and links you to the download.</div>'
+        : `<div class="setting"><div class="grow"><div class="title" style="font-size:14px">Install updates automatically</div><div class="sub">New versions download in the background and install when CapturePace isn't busy importing or uploading.</div></div>
+        <button class="switch ${on ? 'on' : ''}" role="switch" aria-checked="${on}" aria-label="Install updates automatically" data-act="toggle" data-arg="autoUpdate" style="background:${on ? '#ff7a1a' : '#3d3127'}"><span></span></button></div>`}</div>`;
+  }
+
   function render() {
+    renderUpdateBar();
     document.querySelectorAll('nav .ghost').forEach((b) => b.classList.toggle('active', b.id === 'nav-' + S.screen));
     if (S.screen === 'settings') return renderSettings();
     if (S.screen === 'history') return renderHistory();
@@ -326,6 +359,7 @@
       ${sw('openFolderWhenDone', 'Open the folder when done', 'Opens the new event folder in File Explorer.')}
       ${sw('startWithWindows', 'Start with the computer', 'Runs quietly in the background so it opens as soon as you plug in the camera.')}
       ${sw('keepInTray', 'Keep running when closed', 'Closing the window leaves CapturePace in the tray, watching for your camera.')}
+      ${updateSettings()}
       <div class="sub">CapturePace ${esc(S.version)} · settings are saved on this computer.</div>
     </div>`;
   }
@@ -577,6 +611,9 @@
     'goto-settings': () => { S.screen = 'settings'; render(); },
     'flickr-keypage': () => api.openExternal('https://www.flickr.com/services/apps/create/apply/'),
     'flickr-privacy': (k) => save({ flickrPrivacy: k }),
+    'update-check': async () => { S.update = await api.updateCheck(); render(); },
+    'update-install': () => api.updateInstall(),
+    'update-download': () => api.updateDownload(),
     'cloud-toggle': (svc) => save({ cloudOn: Object.assign({}, S.settings.cloudOn, { [svc]: !(S.settings.cloudOn || {})[svc] }) }),
     'cloud-keypage': (svc) => api.cloudKeyPage(svc),
     'cloud-help': (svc) => api.cloudHelp(svc),
@@ -719,6 +756,11 @@
     S.flickr = p;
     if (((S.view === 'done' || S.view === 'waiting') && S.screen === 'import') || S.screen === 'history') render();
   });
+  api.on('update-state', (u) => {
+    S.update = u;
+    renderUpdateBar();
+    if (S.screen === 'settings') render();
+  });
   api.on('cloud-progress', (p) => {
     if (!p || !p.svc) return;
     S.cloud[p.svc] = p;
@@ -733,6 +775,7 @@
   api.state().then((st) => {
     S.flickr = st.flickrProgress;
     S.cloud = Object.assign({}, st.cloudProgress);
+    S.update = st.update;
     Object.assign(S, { settings: st.settings, history: st.history, sources: st.sources, datePresets: st.datePresets, version: 'v' + st.version, platform: st.platform, helperAvailable: st.helperAvailable });
     document.getElementById('version').textContent = S.version;
     api.devices().then((d) => { S.devices = d || []; if (S.screen === 'settings' || S.view === 'waiting') render(); });

@@ -1,7 +1,7 @@
 {
   "name": "photo-import",
   "productName": "CapturePace",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Plug in your camera, click the event, and your photos land in dated, named folders.",
   "main": "src/main.js",
   "author": "sBranha",
@@ -76,6 +76,15 @@
     },
     "dmg": {
       "title": "CapturePace"
-    }
+    },
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://github.com/sBranha/Software-Updates/releases/download/capturepace-latest"
+      }
+    ]
+  },
+  "dependencies": {
+    "electron-updater": "^6.3.9"
   }
 }

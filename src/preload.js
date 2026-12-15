@@ -20,6 +20,9 @@ contextBridge.exposeInMainWorld('api', {
   flickrUploadHistory: (id) => ipcRenderer.invoke('flickr-upload-history', id),
   flickrUploadFolder: () => ipcRenderer.invoke('flickr-upload-folder'),
   openExternal: (url) => ipcRenderer.invoke('open-external', url),
+  updateCheck: () => ipcRenderer.invoke('update-check'),
+  updateInstall: () => ipcRenderer.invoke('update-install'),
+  updateDownload: () => ipcRenderer.invoke('update-download'),
   cloudConnect: (svc, key, secret) => ipcRenderer.invoke('cloud-connect', { svc, key, secret }),
   smugBegin: (key, secret) => ipcRenderer.invoke('smug-begin', { key, secret }),
   smugFinish: (code) => ipcRenderer.invoke('smug-finish', code),
@@ -30,7 +33,7 @@ contextBridge.exposeInMainWorld('api', {
   cloudHelp: (svc) => ipcRenderer.invoke('cloud-help', svc),
   cloudKeyPage: (svc) => ipcRenderer.invoke('cloud-keypage', svc),
   on: (channel, fn) => {
-    const allowed = ['sources', 'scan-progress', 'import-progress', 'import-started', 'history', 'thumbs', 'flickr-progress', 'cloud-progress', 'devices'];
+    const allowed = ['sources', 'scan-progress', 'import-progress', 'import-started', 'history', 'thumbs', 'flickr-progress', 'cloud-progress', 'update-state', 'devices'];
     if (!allowed.includes(channel)) return;
     ipcRenderer.on(channel, (e, payload) => fn(payload));
   }

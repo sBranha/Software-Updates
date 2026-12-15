@@ -44,6 +44,7 @@ function defaultSettings(picturesDir) {
     flickrOn: false,
     flickrPrivacy: 'private',
     cloud: {},
+    autoUpdate: true,
     cloudOn: {},
     flickr: null
   };

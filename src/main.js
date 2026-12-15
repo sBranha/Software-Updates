@@ -11,6 +11,7 @@ const { Importer } = require('./importer');
 const { ThumbJob } = require('./thumbs');
 const { Flickr, FlickrUpload } = require('./flickr');
 const Cloud = require('./cloud');
+const { Updater } = require('./updater');
 
 // The app used to be called Photo Import. Bring its settings, history and
 // "already imported" list across the first time CapturePace starts.
@@ -44,7 +45,11 @@ const cloudJobs = {}; // svc -> CloudUpload
 const cloudState = {}; // svc -> last progress
 let smugPending = null;
 
-const startHidden = process.argv.includes('--hidden');
+// After an automatic update the app restarts quietly in the tray, like it was before.
+const restartFlag = path.join(app.getPath('userData'), 'restart-hidden');
+let startHidden = process.argv.includes('--hidden');
+try { if (fs.existsSync(restartFlag)) { startHidden = true; fs.unlinkSync(restartFlag); } } catch (e) { /* ignore */ }
+let updater = null;
 
 function helperPath() {
   return app.isPackaged
@@ -69,7 +74,7 @@ function createWindow() {
     height: 860,
     minWidth: 760,
     minHeight: 600,
-    backgroundColor: '#14171d',
+    backgroundColor: '#0d0b0a',
     title: 'CapturePace',
     show: false,
     autoHideMenuBar: true,
@@ -525,7 +530,7 @@ function runFlickr(historyId, events) {
 
 function registerIpc() {
   ipcMain.handle('state', () => ({
-    settings: publicSettings(), history: store.history, sources: publicSources(), flickrProgress: flickrState, cloudProgress: cloudState,
+    settings: publicSettings(), history: store.history, sources: publicSources(), flickrProgress: flickrState, cloudProgress: cloudState, update: updater ? updater.state : null,
     datePresets: Naming.DATE_PRESETS, version: app.getVersion(),
     helperAvailable: helper.available, platform: process.platform
   }));
@@ -537,6 +542,7 @@ function registerIpc() {
     delete patch.cloud;
     store.setSettings(patch);
     if ('startWithWindows' in patch) applyLoginItem();
+    if ('autoUpdate' in patch && updater && updater.au) updater.au.autoInstallOnAppQuit = !!patch.autoUpdate;
     return publicSettings();
   });
   ipcMain.handle('flickr-begin', async (e, { key, secret }) => {
@@ -626,6 +632,9 @@ function registerIpc() {
     return uploadCloudFolders(svc, null, r.filePaths.map((p) => ({ path: p })));
   });
   ipcMain.handle('cloud-cancel', (e, svc) => { if (cloudJobs[svc]) cloudJobs[svc].cancel(); return true; });
+  ipcMain.handle('update-check', async () => (updater ? updater.check() : null));
+  ipcMain.handle('update-install', () => { if (updater && updater.state.state === 'ready') { quitting = true; updater.install(); } return true; });
+  ipcMain.handle('update-download', () => { shell.openExternal('https://capturepace.vercel.app/#download'); return true; });
   ipcMain.handle('cloud-help', (e, svc) => { shell.openExternal(`https://capturepace.vercel.app/#cloud-${svc}`); return true; });
   ipcMain.handle('cloud-keypage', (e, svc) => { if (Cloud.SERVICES[svc]) shell.openExternal(Cloud.SERVICES[svc].keyPage); return true; });
   ipcMain.handle('open-external', (e, url) => {
@@ -668,6 +677,39 @@ app.on('activate', () => { if (store) showWindow(); });
 app.on('before-quit', () => { quitting = true; if (helper) helper.stop(); });
 app.on('window-all-closed', () => { if (!store || !store.settings.keepInTray) app.quit(); });
 
+function busy() {
+  return !!(importer || flickrJob || Object.keys(cloudJobs).length);
+}
+
+// Installs a downloaded update by itself when nothing is running and the window is closed.
+function maybeAutoInstall() {
+  if (!updater || updater.state.state !== 'ready' || store.settings.autoUpdate === false) return false;
+  if (busy() || (win && win.isVisible())) return false;
+  try { fs.writeFileSync(restartFlag, '1'); } catch (e) { /* ignore */ }
+  quitting = true;
+  updater.install();
+  return true;
+}
+
+function startUpdater() {
+  let au = null;
+  if (process.platform === 'win32' && app.isPackaged) {
+    try { au = require('electron-updater').autoUpdater; } catch (e) { au = null; }
+  }
+  updater = new Updater({ current: app.getVersion(), platform: process.platform, autoUpdater: au });
+  if (au) au.autoInstallOnAppQuit = store.settings.autoUpdate !== false;
+  updater.on('state', (st) => send('update-state', st));
+  updater.on('ready', (v) => {
+    if (maybeAutoInstall()) return;
+    if (Notification.isSupported()) new Notification({ title: `CapturePace ${v} is ready`, body: 'It installs when you close CapturePace, or click Restart now.' }).show();
+  });
+  updater.on('available', (v) => {
+    if (Notification.isSupported()) new Notification({ title: `CapturePace ${v} is out`, body: 'Open CapturePace to download it.' }).show();
+  });
+  if (app.isPackaged) updater.start();
+  setInterval(maybeAutoInstall, 10 * 60 * 1000);
+}
+
 app.whenReady().then(() => {
   store = new Store(app.getPath('userData'), app.getPath('pictures'));
   helper = new CameraHelper(helperPath());
@@ -676,6 +718,7 @@ app.whenReady().then(() => {
   createWindow();
   createTray();
   applyLoginItem();
+  startUpdater();
   helper.on('devices', (d) => { onDevices(d).catch(() => {}); });
   helper.startWatch();
   pollDrives();

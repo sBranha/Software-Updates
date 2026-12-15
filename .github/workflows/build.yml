@@ -61,7 +61,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: CapturePace-Windows
-          path: dist/*.exe
+          path: |
+            dist/*.exe
+            dist/*.exe.blockmap
+            dist/latest.yml
           if-no-files-found: error
 
   mac:
@@ -102,6 +105,14 @@ jobs:
         id: ver
         run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
 
+      - name: Point the update file at this release
+        run: |
+          base="https://github.com/${{ github.repository }}/releases/download/capturepace-v${{ steps.ver.outputs.version }}"
+          test -f out/latest.yml
+          sed -i -E "s#^(\s*-?\s*url: )(CapturePace-Setup-[^ ]+\.exe)#\1${base}/\2#; s#^(path: )(CapturePace-Setup-[^ ]+\.exe)#\1${base}/\2#" out/latest.yml
+          mkdir -p feed && mv out/latest.yml feed/latest.yml
+          cat feed/latest.yml
+
       - name: Publish the release
         uses: softprops/action-gh-release@v2
         with:
@@ -111,5 +122,17 @@ jobs:
           body_path: RELEASE_NOTES.md
           files: |
             out/*.exe
+            out/*.exe.blockmap
             out/*.dmg
+          make_latest: false
+
+      - name: Tell installed apps about this version
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: capturepace-latest
+          target_commitish: ${{ github.sha }}
+          name: CapturePace update feed
+          body: The installed CapturePace apps read latest.yml here to find new versions. Downloads are on the capturepace-v releases.
+          files: feed/latest.yml
+          overwrite_files: true
           make_latest: false
