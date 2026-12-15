@@ -8,7 +8,8 @@
     settings: {}, history: [], sources: [], datePresets: [], version: '', platform: '',
     screen: 'import', view: 'waiting', sourceId: null, scanCount: 0, scan: null,
     manual: [], selected: null, activeEvent: 0, eventCats: {}, adding: false, draft: '',
-    battDismissed: false, progress: null, importEvents: [], result: null, error: '', thumbs: {}, devices: [], flickr: null, flickrCode: '', flickrKey: '', flickrSecret: '', flickrStep: '', flickrBusy: false
+    battDismissed: false, progress: null, importEvents: [], result: null, error: '', thumbs: {}, devices: [], flickr: null, flickrCode: '', flickrKey: '', flickrSecret: '', flickrStep: '', flickrBusy: false,
+    cloud: {}, cloudForm: {}
   };
 
   // ---------- helpers ----------
@@ -93,6 +94,7 @@
         <div class="sub">${esc(S.devices.filter((d) => !/^Ready/.test(d.status)).map((d) => d.status).join('; '))}. If it's your camera, set its USB Connection to MTP or Mass Storage, then click Check again.</div>
         <div class="row"><button class="btn" data-act="recheck">Check again</button><button class="btn" data-act="goto-settings">Details</button></div></div>` : ''}
       ${S.flickr && !S.flickr.finished ? `<div style="width:min(460px,100%)">${flickrPanel()}</div>` : ''}
+      ${cloudPanels(true) ? `<div style="width:min(460px,100%);display:flex;flex-direction:column;gap:12px">${cloudPanels(true)}</div>` : ''}
       ${S.platform === 'win32' && !S.helperAvailable ? '<div class="sub">USB camera support is missing from this install. Memory cards still work.</div>' : ''}
     </div>`;
   }
@@ -205,6 +207,7 @@
       </div>
 
       ${flickrRow()}
+      ${cloudRow()}
       <div class="panel">
         <div class="sub">Will save to ${esc(S.settings.mainFolder)}</div>
         ${dests}
@@ -252,6 +255,7 @@
         ${S.settings.backupOn && S.settings.backupFolder ? `<div class="panel grow" style="flex-direction:row;align-items:center"><div><div class="title">Backup</div><div class="sub">${finished ? esc(r.entry.backup) : 'Copying to ' + esc(S.settings.backupFolder)}</div></div></div>` : ''}
       </div>
       ${finished && (r.flickr || S.flickr) ? flickrPanel() : ''}
+      ${finished ? cloudPanels(false) : ''}
       ${finished && r.failedList && r.failedList.length ? `<div class="panel"><div class="title">Files that didn't copy</div><div class="problems">${r.failedList.map((f) => `${esc(f.name)}: ${esc(f.message)}`).join('<br>')}</div></div>` : ''}
     </div>
     <div class="footer">
@@ -266,7 +270,8 @@
     const rows = S.history.map((h) => {
       const when = new Date(h.when);
       const folders = (h.folders || []).map((f, i) => `<button class="btn" style="min-height:34px" data-act="open-path" data-arg="${esc(f.path)}">Open ${esc(f.folder)}</button>`).join('')
-        + (connected ? `<button class="btn" style="min-height:34px" data-act="flickr-history" data-arg="${esc(h.id)}" ${busy ? 'disabled' : ''}>${FLICKR_DOTS} Upload to Flickr</button>` : '');
+        + (connected ? `<button class="btn" style="min-height:34px" data-act="flickr-history" data-arg="${esc(h.id)}" ${busy ? 'disabled' : ''}>${FLICKR_DOTS} Upload to Flickr</button>` : '')
+        + cloudConnected().map((svc) => `<button class="btn" style="min-height:34px" data-act="cloud-history" data-arg="${svc}|${esc(h.id)}" ${cloudBusy(svc) ? 'disabled' : ''}>${cloudDot(svc)} Upload to ${esc(cloudName(svc))}</button>`).join('');
       const color = h.status === 'Imported' ? '#3ddc84' : '#ffd23f';
       return `<div class="panel hist"><div class="row" style="justify-content:space-between">
         <div><div class="title">${esc((h.folders || []).map((f) => f.folder).join(' + '))}</div>
@@ -274,11 +279,13 @@
         <div class="row" style="gap:10px"><span style="font-size:12px;font-weight:700;color:${color}">${esc(h.status)}</span>
         <button class="ghost" style="min-height:32px;padding:0 10px" data-act="remove-history" data-arg="${esc(h.id)}" aria-label="Remove this entry" title="Remove from history">×</button></div></div>
         ${h.flickr ? `<div class="sub">${esc(h.flickr)}</div>` : ''}
+        ${h.cloud ? Object.values(h.cloud).map((t) => `<div class="sub">${esc(t)}</div>`).join('') : ''}
         <div class="row" style="gap:8px">${folders}</div></div>`;
     }).join('');
     $screen.innerHTML = `<div class="wrap"><div class="row" style="justify-content:space-between"><h2>Import history</h2>
-      <div class="row" style="gap:8px">${connected ? `<button class="btn" data-act="flickr-folder" ${busy ? 'disabled' : ''}>${FLICKR_DOTS} Upload a folder to Flickr</button>` : ''}${S.history.length ? '<button class="btn" data-act="clear-history">Clear history</button>' : ''}</div></div>
+      <div class="row" style="gap:8px">${connected ? `<button class="btn" data-act="flickr-folder" ${busy ? 'disabled' : ''}>${FLICKR_DOTS} Upload a folder to Flickr</button>` : ''}${cloudConnected().map((svc) => `<button class="btn" data-act="cloud-folder" data-arg="${svc}" ${cloudBusy(svc) ? 'disabled' : ''}>${cloudDot(svc)} Upload a folder to ${esc(cloudName(svc))}</button>`).join('')}${S.history.length ? '<button class="btn" data-act="clear-history">Clear history</button>' : ''}</div></div>
       ${S.flickr ? flickrPanel() : ''}
+      ${cloudPanels(false)}
       ${connected ? '<div class="sub">Uploads skip photos that are already on Flickr, so nothing is doubled. Albums are named after the folder.</div>' : ''}
       ${S.history.length ? '<div class="sub">Clearing history only removes this list. Your photos and folders stay where they are, and photos already imported are still skipped.</div>' : ''}${rows || '<div class="panel sub">No imports yet. They show up here after your first one.</div>'}</div>`;
   }
@@ -313,6 +320,7 @@
         <div class="seg">${S.datePresets.map((d) => `<button class="${!st.useCustomPattern && st.datePattern === d.id ? 'on' : ''}" data-act="datefmt" data-arg="${d.id}">${d.label}</button>`).join('')}<button class="${st.useCustomPattern ? 'on' : ''}" data-act="datefmt" data-arg="custom">Custom…</button></div>
         ${st.useCustomPattern ? `<input class="text plain" style="max-width:280px" value="${esc(st.customPattern)}" data-change="custom" aria-label="Custom date pattern"><div class="sub">Use yyyy or yy for the year, MM or M for the month, dd or d for the day.</div>` : ''}</div>
       ${flickrSettings()}
+      ${cloudSettings()}
       ${sw('soundOn', 'Sound when done', 'Plays once after all photos finish importing.', `<div class="setting"><div class="grow sub">Sound: <b style="color:var(--text)">${esc(st.soundName || 'Default chime')}</b></div><button class="btn" data-act="test-sound">Test</button><button class="btn" data-act="choose-sound">Browse…</button><button class="btn" data-act="default-sound">Use default</button></div>`)}
       ${sw('popupOn', 'Pop-up when done', 'Shows a notification when an import finishes.')}
       ${sw('openFolderWhenDone', 'Open the folder when done', 'Opens the new event folder in File Explorer.')}
@@ -320,6 +328,81 @@
       ${sw('keepInTray', 'Keep running when closed', 'Closing the window leaves CapturePace in the tray, watching for your camera.')}
       <div class="sub">CapturePace ${esc(S.version)} · settings are saved on this computer.</div>
     </div>`;
+  }
+
+  // ---------- Cloud uploads ----------
+  const CLOUD = ['dropbox', 'onedrive', 'gdrive', 'smugmug'];
+  const CLOUD_COLOR = { dropbox: '#0061fe', onedrive: '#28a8ea', gdrive: '#1fa463', smugmug: '#6db944' };
+  const cloudInfo = (svc) => (S.settings.cloud || {})[svc] || {};
+  const cloudName = (svc) => cloudInfo(svc).name || svc;
+  const cloudConnected = () => CLOUD.filter((svc) => cloudInfo(svc).connected);
+  const cloudBusy = (svc) => !!(S.cloud[svc] && !S.cloud[svc].finished);
+  const cloudDot = (svc) => `<span aria-hidden="true" style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${CLOUD_COLOR[svc]}"></span>`;
+  const form = (svc) => (S.cloudForm[svc] = S.cloudForm[svc] || { key: '', secret: '', code: '', step: '', busy: false });
+
+  function cloudRow() {
+    const list = cloudConnected();
+    if (!list.length) {
+      return `<div class="panel" style="flex-direction:row;align-items:center;gap:12px">${CLOUD.map(cloudDot).join('')}
+        <div class="grow"><div class="title">Also send to Dropbox, OneDrive, Google Drive or SmugMug</div><div class="sub">Not set up yet.</div></div>
+        <button class="btn" data-act="goto-settings">Set up</button></div>`;
+    }
+    return `<div class="panel"><div class="title">Also send to</div>${list.map((svc) => {
+      const on = !!(S.settings.cloudOn || {})[svc];
+      const jpegOnly = cloudInfo(svc).jpegOnly;
+      return `<div class="setting">${cloudDot(svc)}<div class="grow"><div class="title" style="font-size:14px">${esc(cloudName(svc))}</div>
+        <div class="sub">${jpegOnly ? 'JPEGs, into an album named like each folder' : 'A copy of each event folder, RAW and JPEG, in CapturePace/'}</div></div>
+        <button class="switch ${on ? 'on' : ''}" role="switch" aria-checked="${on}" aria-label="Send to ${esc(cloudName(svc))}" data-act="cloud-toggle" data-arg="${svc}" style="background:${on ? CLOUD_COLOR[svc] : '#343a45'}"><span></span></button></div>`;
+    }).join('')}</div>`;
+  }
+
+  function cloudPanels(runningOnly) {
+    return CLOUD.filter((svc) => S.cloud[svc] && (!runningOnly || !S.cloud[svc].finished)).map((svc) => {
+      const p = S.cloud[svc];
+      const name = cloudName(svc);
+      const pct = p.total ? p.done / p.total : 0;
+      const status = p.error ? `Stopped: ${p.error}`
+        : p.finished ? (p.cancelled ? `Stopped after ${fmtNum(p.done - p.failed)} of ${fmtNum(p.total)}`
+          : p.failed ? `${fmtNum(p.total - p.failed)} done, ${fmtNum(p.failed)} failed${p.lastError ? ': ' + p.lastError : ''}`
+          : `All ${fmtNum(p.total)} photos are on ${name}${p.uploaded != null && p.uploaded < p.total ? ` (${fmtNum(p.total - p.uploaded)} were already there)` : ''}`)
+        : `${fmtNum(p.done)} of ${fmtNum(p.total)} · ${p.folder || ''}${p.file ? ' · ' + p.file : ''}`;
+      return `<div class="panel"><div class="row">${cloudDot(svc)}<div class="grow"><div class="title">${p.finished ? name : 'Uploading to ' + esc(name)}</div><div class="sub">${esc(status)}</div></div>
+        ${!p.finished ? `<button class="btn" data-act="cloud-stop" data-arg="${svc}">Stop upload</button>` : ''}</div>
+        ${!p.finished ? `<div class="bar"><span style="width:${(pct * 100).toFixed(1)}%;background:${CLOUD_COLOR[svc]}"></span></div>` : ''}</div>`;
+    }).join('');
+  }
+
+  const CLOUD_HELP = {
+    dropbox: 'Create a free app at Dropbox (Scoped access, Full Dropbox), turn on the files.content.write permission, and add the redirect URI http://localhost:53682/. Then paste its App key here.',
+    onedrive: 'Register an app with Microsoft (personal accounts allowed), add the platform "Mobile and desktop applications" with redirect URI http://localhost, and paste its Application (client) ID here.',
+    gdrive: 'In Google Cloud, turn on the Google Drive API, create an OAuth client of type Desktop app, and paste its Client ID and Client secret here.',
+    smugmug: 'You need a SmugMug account. Apply for an API key, then paste the Key and Secret here.'
+  };
+
+  function cloudSettings() {
+    return `<div class="panel"><div class="title">Cloud uploads</div><div class="sub">Each service needs a free developer key the first time. <a href="#" data-act="cloud-help" data-arg="dropbox">The guide</a> walks through it step by step.</div></div>` + CLOUD.map((svc) => {
+      const info = cloudInfo(svc);
+      const name = cloudName(svc);
+      if (info.connected) {
+        const on = !!(S.settings.cloudOn || {})[svc];
+        return `<div class="panel"><div class="setting">${cloudDot(svc)}<div class="grow"><div class="title">${esc(name)}</div><div class="sub">Connected${info.account ? ` as <b style="color:var(--text)">${esc(info.account)}</b>` : ''}</div></div>
+          <button class="btn" data-act="cloud-disconnect" data-arg="${svc}">Disconnect</button></div>
+          <div class="setting"><div class="grow"><div class="title" style="font-size:14px">Send to ${esc(name)} after import</div><div class="sub">${info.jpegOnly ? 'JPEGs go into an album named like the folder (unlisted).' : 'Each event folder is copied to CapturePace/ in your ' + esc(name) + ', RAW and JPEG folders included.'} Photos already there are skipped.</div></div>
+          <button class="switch ${on ? 'on' : ''}" role="switch" aria-checked="${on}" aria-label="Send to ${esc(name)} after import" data-act="cloud-toggle" data-arg="${svc}" style="background:${on ? CLOUD_COLOR[svc] : '#343a45'}"><span></span></button></div></div>`;
+      }
+      const f = form(svc);
+      const keyLabel = svc === 'dropbox' ? 'App key' : svc === 'onedrive' ? 'Application (client) ID' : svc === 'gdrive' ? 'Client ID' : 'API key';
+      const body = svc === 'smugmug' && f.step === 'code'
+        ? `<div class="sub">SmugMug opened in your browser. Approve CapturePace, then copy the 6-digit code it shows and paste it here.</div>
+          <div class="row"><input class="text plain" style="max-width:200px" placeholder="123456" value="${esc(f.code)}" data-change="cloud-code" data-arg="${svc}" aria-label="SmugMug code">
+          <button class="btn primary" data-act="smug-finish" ${f.busy ? 'disabled' : ''}>Finish</button><button class="btn" data-act="cloud-restart" data-arg="${svc}">Start over</button></div>`
+        : `<div class="row"><input class="text plain" style="max-width:300px" placeholder="${keyLabel}" value="${esc(f.key)}" data-change="cloud-key" data-arg="${svc}" aria-label="${esc(name)} ${keyLabel}">
+          ${info.needsSecret ? `<input class="text plain" type="password" style="max-width:220px" placeholder="${svc === 'gdrive' ? 'Client secret' : 'Secret'}" value="${esc(f.secret)}" data-change="cloud-secret" data-arg="${svc}" aria-label="${esc(name)} secret">` : ''}
+          <button class="btn primary" data-act="cloud-connect" data-arg="${svc}" ${f.busy ? 'disabled' : ''}>${f.busy ? 'Waiting for the browser…' : 'Connect'}</button></div>
+          ${f.busy && svc !== 'smugmug' ? `<div class="sub">${esc(name)} opened in your browser. Sign in and allow CapturePace; this updates by itself.</div>` : ''}`;
+      return `<div class="panel"><div class="setting">${cloudDot(svc)}<div class="grow"><div class="title">${esc(name)}</div>
+        <div class="sub">${esc(CLOUD_HELP[svc])} <a href="#" data-act="cloud-keypage" data-arg="${svc}">Open the ${esc(name)} developer page</a> · <a href="#" data-act="cloud-help" data-arg="${svc}">Step-by-step guide</a></div></div></div>${body}</div>`;
+    }).join('');
   }
 
   // ---------- Flickr ----------
@@ -403,7 +486,7 @@
     const evs = events();
     S.importEvents = evs.map((e) => ({ category: e.category, folder: e.folder }));
     S.progress = { done: 0, total: 1, perEvent: evs.map(() => 0), perEventTotal: evs.map(() => 1) };
-    S.view = 'importing'; S.result = null; S.flickr = null;
+    S.view = 'importing'; S.result = null; S.flickr = null; S.cloud = {};
     render();
     try {
       const result = await api.startImport({ sourceId: S.sourceId, events: evs.map((e) => ({ start: e.start, end: e.end, category: e.category })) });
@@ -494,6 +577,47 @@
     'goto-settings': () => { S.screen = 'settings'; render(); },
     'flickr-keypage': () => api.openExternal('https://www.flickr.com/services/apps/create/apply/'),
     'flickr-privacy': (k) => save({ flickrPrivacy: k }),
+    'cloud-toggle': (svc) => save({ cloudOn: Object.assign({}, S.settings.cloudOn, { [svc]: !(S.settings.cloudOn || {})[svc] }) }),
+    'cloud-keypage': (svc) => api.cloudKeyPage(svc),
+    'cloud-help': (svc) => api.cloudHelp(svc),
+    'cloud-stop': (svc) => api.cloudCancel(svc),
+    'cloud-restart': (svc) => { const f = form(svc); f.step = ''; f.code = ''; render(); },
+    'cloud-disconnect': async (svc) => {
+      if (!confirm(`Disconnect ${cloudName(svc)}? Photos already uploaded stay there.`)) return;
+      S.settings = await api.cloudDisconnect(svc); render();
+    },
+    'cloud-connect': async (svc) => {
+      const f = form(svc);
+      f.busy = true; render();
+      try {
+        if (svc === 'smugmug') { await api.smugBegin(f.key, f.secret); f.step = 'code'; }
+        else {
+          S.settings = await api.cloudConnect(svc, f.key, f.secret);
+          f.key = ''; f.secret = '';
+          toast(`${cloudName(svc)} connected`, cloudInfo(svc).account ? `Signed in as ${cloudInfo(svc).account}` : 'Ready to upload');
+        }
+      } catch (e) { toast(`Could not connect ${cloudName(svc)}`, cleanError(e), false); }
+      f.busy = false; render();
+    },
+    'smug-finish': async () => {
+      const f = form('smugmug');
+      f.busy = true; render();
+      try {
+        S.settings = await api.smugFinish(f.code);
+        f.step = ''; f.code = ''; f.key = ''; f.secret = '';
+        toast('SmugMug connected', cloudInfo('smugmug').account ? `Signed in as ${cloudInfo('smugmug').account}` : 'Ready to upload');
+      } catch (e) { toast('SmugMug sign-in failed', cleanError(e), false); }
+      f.busy = false; render();
+    },
+    'cloud-history': async (arg) => {
+      const [svc, id] = String(arg).split('|');
+      try { const r = await api.cloudUploadHistory(svc, id); toast(`Uploading to ${r.name}`, `${fmtNum(r.total)} photos from ${r.folders.join(', ')}. Ones already there are skipped.`); }
+      catch (e) { toast(`Could not upload to ${cloudName(svc)}`, cleanError(e), false); }
+    },
+    'cloud-folder': async (svc) => {
+      try { const r = await api.cloudUploadFolder(svc); if (r) toast(`Uploading to ${r.name}`, `${fmtNum(r.total)} photos from ${r.folders.join(', ')}. Ones already there are skipped.`); }
+      catch (e) { toast(`Could not upload to ${cloudName(svc)}`, cleanError(e), false); }
+    },
     'flickr-stop': () => api.flickrCancel(),
     'flickr-restart': () => { S.flickrStep = ''; S.flickrCode = ''; render(); },
     'flickr-disconnect': async () => {
@@ -535,6 +659,9 @@
     if (kind === 'flickr-key') { S.flickrKey = el.value.trim(); return; }
     if (kind === 'flickr-secret') { S.flickrSecret = el.value.trim(); return; }
     if (kind === 'flickr-code') { S.flickrCode = el.value.trim(); return; }
+    if (kind === 'cloud-key') { form(el.dataset.arg).key = el.value.trim(); return; }
+    if (kind === 'cloud-secret') { form(el.dataset.arg).secret = el.value.trim(); return; }
+    if (kind === 'cloud-code') { form(el.dataset.arg).code = el.value.trim(); return; }
     if (kind === 'thumb') { S.settings.thumbSize = Number(el.value); render(); clearTimeout(changeTimer); changeTimer = setTimeout(() => api.setSettings({ thumbSize: S.settings.thumbSize }), 400); return; }
     clearTimeout(changeTimer);
     changeTimer = setTimeout(async () => {
@@ -592,6 +719,11 @@
     S.flickr = p;
     if (((S.view === 'done' || S.view === 'waiting') && S.screen === 'import') || S.screen === 'history') render();
   });
+  api.on('cloud-progress', (p) => {
+    if (!p || !p.svc) return;
+    S.cloud[p.svc] = p;
+    if (((S.view === 'done' || S.view === 'waiting') && S.screen === 'import') || S.screen === 'history') render();
+  });
   api.on('devices', (list) => {
     S.devices = list || [];
     if (S.screen === 'settings' || (S.screen === 'import' && S.view === 'waiting')) render();
@@ -600,6 +732,7 @@
 
   api.state().then((st) => {
     S.flickr = st.flickrProgress;
+    S.cloud = Object.assign({}, st.cloudProgress);
     Object.assign(S, { settings: st.settings, history: st.history, sources: st.sources, datePresets: st.datePresets, version: 'v' + st.version, platform: st.platform, helperAvailable: st.helperAvailable });
     document.getElementById('version').textContent = S.version;
     api.devices().then((d) => { S.devices = d || []; if (S.screen === 'settings' || S.view === 'waiting') render(); });

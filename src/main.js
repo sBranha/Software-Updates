@@ -6,10 +6,11 @@ const { Store } = require('./lib/store');
 const Naming = require('./lib/naming');
 const Grouping = require('./lib/grouping');
 const { listDcimDrives, driveFiles, CameraHelper } = require('./sources');
-const { folderJpegs } = require('./lib/folders');
+const { folderJpegs, folderPhotos } = require('./lib/folders');
 const { Importer } = require('./importer');
 const { ThumbJob } = require('./thumbs');
 const { Flickr, FlickrUpload } = require('./flickr');
+const Cloud = require('./cloud');
 
 // The app used to be called Photo Import. Bring its settings, history and
 // "already imported" list across the first time CapturePace starts.
@@ -39,6 +40,9 @@ let thumbJob = null;
 let flickrJob = null;
 let flickrState = null; // { done, total, album, failed, finished }
 let flickrPending = null; // request token while signing in
+const cloudJobs = {}; // svc -> CloudUpload
+const cloudState = {}; // svc -> last progress
+let smugPending = null;
 
 const startHidden = process.argv.includes('--hidden');
 
@@ -220,7 +224,84 @@ function publicSettings() {
   const s = Object.assign({}, store.settings);
   const f = s.flickr;
   s.flickr = { connected: !!(f && f.token), username: (f && f.username) || '', hasKey: !!(f && f.key) };
+  const c = s.cloud || {};
+  s.cloud = {};
+  for (const svc of Object.keys(Cloud.SERVICES)) {
+    const v = c[svc];
+    s.cloud[svc] = { name: Cloud.SERVICES[svc].name, connected: !!(v && (v.refresh || v.access || v.token)), account: (v && v.account) || '', jpegOnly: Cloud.SERVICES[svc].jpegOnly, needsSecret: Cloud.SERVICES[svc].needsSecret, kind: Cloud.SERVICES[svc].kind };
+  }
+  s.cloudOn = Object.assign({}, s.cloudOn);
   return s;
+}
+
+function cloudClient(svc) {
+  const v = (store.settings.cloud || {})[svc];
+  if (!v) return null;
+  if (svc === 'smugmug') {
+    if (!v.token) return null;
+    return new Cloud.SmugMug({ key: reveal(v.key), secret: reveal(v.secret), token: reveal(v.token), tokenSecret: reveal(v.tokenSecret), nick: v.nick });
+  }
+  if (!v.refresh && !v.access) return null;
+  const session = new Cloud.OAuth2Session(svc, {
+    clientId: v.clientId, clientSecret: reveal(v.clientSecret), access: reveal(v.access), refresh: reveal(v.refresh), expiresAt: v.expiresAt
+  }, (t) => saveCloud(svc, { access: protect(t.access), refresh: protect(t.refresh), expiresAt: t.expiresAt }));
+  return svc === 'dropbox' ? new Cloud.Dropbox(session) : svc === 'onedrive' ? new Cloud.OneDrive(session) : new Cloud.GoogleDrive(session);
+}
+
+function saveCloud(svc, patch) {
+  const cloud = Object.assign({}, store.settings.cloud);
+  cloud[svc] = patch === null ? undefined : Object.assign({}, cloud[svc], patch);
+  if (patch === null) delete cloud[svc];
+  store.setSettings({ cloud });
+}
+
+// events: [{ folder, base, files }]
+function runCloud(svc, historyId, events) {
+  const client = cloudClient(svc);
+  if (!client || cloudJobs[svc] || !events.length) return false;
+  const name = Cloud.SERVICES[svc].name;
+  const note = (text) => {
+    if (!historyId) return;
+    const h = store.history.find((x) => x.id === historyId);
+    store.updateHistory(historyId, { cloud: Object.assign({}, h && h.cloud, { [svc]: text }) });
+    send('history', store.history);
+  };
+  note(`Uploading to ${name}`);
+  cloudState[svc] = { svc, done: 0, total: events.reduce((n, e) => n + e.files.length, 0), folder: events[0].folder, failed: 0, finished: false };
+  send('cloud-progress', cloudState[svc]);
+  const job = new Cloud.CloudUpload({ svc, client, ledger: store.cloudLedger(), onProgress: (p) => { cloudState[svc] = p; send('cloud-progress', p); } });
+  cloudJobs[svc] = job;
+  job.run(events).then((r) => {
+    const text = r.lastError && /Reconnect|invalid_grant/i.test(r.lastError) ? `${name}: sign-in expired. Reconnect it in Settings.`
+      : r.cancelled ? `${name} upload stopped (${r.done - r.failed} of ${r.total})`
+      : r.failed ? `${name}: ${r.total - r.failed} done, ${r.failed} failed${r.lastError ? ' (' + r.lastError + ')' : ''}`
+      : `On ${name}: ${r.folders.join(', ')}`;
+    note(text);
+    if (store.settings.popupOn && Notification.isSupported()) new Notification({ title: r.failed ? `${name} upload finished with problems` : `${name} upload finished`, body: text }).show();
+  }).catch((e) => {
+    note(`${name} upload failed: ${e.message}`);
+    send('cloud-progress', Object.assign({}, cloudState[svc], { finished: true, error: e.message }));
+  }).finally(() => { delete cloudJobs[svc]; });
+  return true;
+}
+
+function cloudEventsFromFolders(svc, folders) {
+  const jpegOnly = Cloud.SERVICES[svc].jpegOnly;
+  return folders
+    .map((f) => ({ folder: Naming.sanitize(f.album || path.basename(f.path)), base: f.path, files: fs.existsSync(f.path) ? (jpegOnly ? folderJpegs(f.path) : folderPhotos(f.path)) : [] }))
+    .filter((e) => e.files.length);
+}
+
+function uploadCloudFolders(svc, historyId, folders) {
+  const name = Cloud.SERVICES[svc] && Cloud.SERVICES[svc].name;
+  if (!name) throw new Error('Unknown service.');
+  if (!cloudClient(svc)) throw new Error(`Connect ${name} in Settings first.`);
+  if (cloudJobs[svc]) throw new Error(`A ${name} upload is already running. Wait for it to finish.`);
+  const events = cloudEventsFromFolders(svc, folders);
+  const total = events.reduce((n, e) => n + e.files.length, 0);
+  if (!total) throw new Error(folders.some((f) => fs.existsSync(f.path)) ? (Cloud.SERVICES[svc].jpegOnly ? `There are no JPEGs in that folder. ${name} takes JPEGs here.` : 'There are no photos in that folder.') : 'That folder is no longer on this computer.');
+  runCloud(svc, historyId, events);
+  return { total, name, folders: events.map((e) => e.folder) };
 }
 
 function stillThere(file) {
@@ -377,7 +458,22 @@ async function startImport({ sourceId, events }) {
   send('history', store.history);
   const willUpload = !result.cancelled && st.flickrOn && st.fileTypes !== 'raw' && !!flickrClient();
   if (willUpload) startFlickr(entry.id, summary, result.doneItems);
-  return Object.assign({ entry, flickr: willUpload }, result, { doneItems: undefined, failedList: result.failed.slice(0, 50) });
+  const clouds = [];
+  if (!result.cancelled) {
+    for (const svc of Object.keys(Cloud.SERVICES)) {
+      if (!(st.cloudOn || {})[svc] || !cloudClient(svc)) continue;
+      const jpegOnly = Cloud.SERVICES[svc].jpegOnly;
+      const events = summary.map((ev, i) => ({
+        folder: ev.folder, base: ev.path,
+        files: result.doneItems
+          .filter((d) => d.eventIndex === i && (!jpegOnly || Naming.kindOf(d.dest) === 'jpeg'))
+          .sort((a, b) => new Date(a.date) - new Date(b.date) || (a.dest < b.dest ? -1 : 1))
+          .map((d) => d.dest)
+      })).filter((e) => e.files.length);
+      if (runCloud(svc, entry.id, events)) clouds.push(svc);
+    }
+  }
+  return Object.assign({ entry, flickr: willUpload, clouds }, result, { doneItems: undefined, failedList: result.failed.slice(0, 50) });
 }
 
 function startFlickr(historyId, summary, doneItems) {
@@ -429,7 +525,7 @@ function runFlickr(historyId, events) {
 
 function registerIpc() {
   ipcMain.handle('state', () => ({
-    settings: publicSettings(), history: store.history, sources: publicSources(), flickrProgress: flickrState,
+    settings: publicSettings(), history: store.history, sources: publicSources(), flickrProgress: flickrState, cloudProgress: cloudState,
     datePresets: Naming.DATE_PRESETS, version: app.getVersion(),
     helperAvailable: helper.available, platform: process.platform
   }));
@@ -438,6 +534,7 @@ function registerIpc() {
   ipcMain.handle('import-cancel', () => { if (importer) importer.cancel(); return true; });
   ipcMain.handle('settings-set', (e, patch) => {
     delete patch.flickr;
+    delete patch.cloud;
     store.setSettings(patch);
     if ('startWithWindows' in patch) applyLoginItem();
     return publicSettings();
@@ -475,6 +572,62 @@ function registerIpc() {
     return uploadFolders(null, r.filePaths.map((p) => ({ path: p })));
   });
   ipcMain.handle('flickr-cancel', () => { if (flickrJob) flickrJob.cancel(); return true; });
+  ipcMain.handle('cloud-connect', async (e, { svc, key, secret }) => {
+    const def = Cloud.SERVICES[svc];
+    if (!def || def.kind !== 'oauth2') throw new Error('Unknown service.');
+    const clientId = String(key || '').trim();
+    const clientSecret = String(secret || '').trim();
+    if (!clientId) throw new Error(`Paste the ${def.name} ${svc === 'dropbox' ? 'App key' : 'Client ID'} first.`);
+    if (def.needsSecret && !clientSecret) throw new Error(`Paste the ${def.name} Client secret too.`);
+    const t = await Cloud.signIn2(svc, { clientId, clientSecret }, (url) => shell.openExternal(url));
+    saveCloud(svc, { clientId, clientSecret: protect(clientSecret), access: protect(t.access), refresh: protect(t.refresh), expiresAt: t.expiresAt });
+    let account = '';
+    try { account = await cloudClient(svc).account(); } catch (err) { /* name is optional */ }
+    saveCloud(svc, { account });
+    store.setSettings({ cloudOn: Object.assign({}, store.settings.cloudOn, { [svc]: true }) });
+    if (win) { win.show(); win.focus(); }
+    return publicSettings();
+  });
+  ipcMain.handle('smug-begin', async (e, { key, secret }) => {
+    const k = String(key || '').trim(), sct = String(secret || '').trim();
+    if (!k || !sct) throw new Error('Enter both the SmugMug API key and secret.');
+    const client = new Cloud.SmugMug({ key: k, secret: sct });
+    const req = await client.requestToken();
+    smugPending = { key: k, secret: sct, token: req.token, tokenSecret: req.secret };
+    shell.openExternal(req.url);
+    return true;
+  });
+  ipcMain.handle('smug-finish', async (e, code) => {
+    if (!smugPending) throw new Error('Click Connect first.');
+    const p = smugPending;
+    const client = new Cloud.SmugMug({ key: p.key, secret: p.secret });
+    const acc = await client.accessToken(p.token, p.tokenSecret, code);
+    smugPending = null;
+    let account = '';
+    try { account = await client.account(); } catch (err) { /* optional */ }
+    saveCloud('smugmug', { key: protect(p.key), secret: protect(p.secret), token: protect(acc.token), tokenSecret: protect(acc.tokenSecret), nick: client.nick, account });
+    store.setSettings({ cloudOn: Object.assign({}, store.settings.cloudOn, { smugmug: true }) });
+    return publicSettings();
+  });
+  ipcMain.handle('cloud-disconnect', (e, svc) => {
+    saveCloud(svc, null);
+    store.setSettings({ cloudOn: Object.assign({}, store.settings.cloudOn, { [svc]: false }) });
+    return publicSettings();
+  });
+  ipcMain.handle('cloud-upload-history', (e, { svc, id }) => {
+    const h = store.history.find((x) => x.id === id);
+    if (!h) throw new Error('That import is no longer in the history.');
+    return uploadCloudFolders(svc, id, (h.folders || []).map((f) => ({ album: f.folder, path: f.path })));
+  });
+  ipcMain.handle('cloud-upload-folder', async (e, svc) => {
+    const name = Cloud.SERVICES[svc] ? Cloud.SERVICES[svc].name : '';
+    const r = await dialog.showOpenDialog(win, { title: `Choose a folder to upload to ${name}`, properties: ['openDirectory', 'multiSelections'], defaultPath: store.settings.mainFolder || undefined });
+    if (r.canceled || !r.filePaths.length) return null;
+    return uploadCloudFolders(svc, null, r.filePaths.map((p) => ({ path: p })));
+  });
+  ipcMain.handle('cloud-cancel', (e, svc) => { if (cloudJobs[svc]) cloudJobs[svc].cancel(); return true; });
+  ipcMain.handle('cloud-help', (e, svc) => { shell.openExternal(`https://capturepace.vercel.app/#cloud-${svc}`); return true; });
+  ipcMain.handle('cloud-keypage', (e, svc) => { if (Cloud.SERVICES[svc]) shell.openExternal(Cloud.SERVICES[svc].keyPage); return true; });
   ipcMain.handle('open-external', (e, url) => {
     if (/^https:\/\/(www\.)?flickr\.com\//.test(url)) shell.openExternal(url);
     return true;

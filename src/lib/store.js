@@ -43,6 +43,8 @@ function defaultSettings(picturesDir) {
     lowBatteryWarning: 25,
     flickrOn: false,
     flickrPrivacy: 'private',
+    cloud: {},
+    cloudOn: {},
     flickr: null
   };
 }
@@ -54,7 +56,8 @@ class Store {
       settings: path.join(dir, 'settings.json'),
       history: path.join(dir, 'history.json'),
       ledger: path.join(dir, 'imported.json'),
-      flickr: path.join(dir, 'flickr-uploaded.json')
+      flickr: path.join(dir, 'flickr-uploaded.json'),
+      cloud: path.join(dir, 'cloud-uploaded.json')
     };
     this.settings = Object.assign(defaultSettings(picturesDir), readJson(this.files.settings, {}));
     this.history = readJson(this.files.history, []);
@@ -62,6 +65,7 @@ class Store {
     const saved = readJson(this.files.ledger, []);
     this.ledger = new Map(Array.isArray(saved) ? saved.map((k) => [k, '']) : Object.entries(saved));
     this.flickrMap = readJson(this.files.flickr, {});
+    this.cloudMap = readJson(this.files.cloud, {});
   }
 
   updateHistory(id, patch) {
@@ -79,6 +83,17 @@ class Store {
       inAlbum: (f) => !!(map[keyOf(f)] || {}).album,
       markAlbum: (f) => { if (map[keyOf(f)]) map[keyOf(f)].album = true; },
       save: () => writeJson(this.files.flickr, map)
+    };
+  }
+
+  // Remembers which files are already on each cloud service.
+  cloudLedger() {
+    const map = this.cloudMap;
+    const keyOf = (f) => String(f).toLowerCase();
+    return {
+      has: (svc, f) => !!(map[svc] && map[svc][keyOf(f)]),
+      add: (svc, f) => { (map[svc] = map[svc] || {})[keyOf(f)] = 1; },
+      save: () => writeJson(this.files.cloud, map)
     };
   }
 

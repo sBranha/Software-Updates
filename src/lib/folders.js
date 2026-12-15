@@ -4,15 +4,16 @@ const Naming = require('./naming');
 const { captureDate } = require('./exif');
 
 // JPEGs in a folder (and its JPEG subfolder), oldest first by date taken.
-function folderJpegs(dir) {
+// With all = true, RAW files are included too (for cloud drive copies).
+function folderJpegs(dir, all) {
   const out = [];
   const walk = (d, depth) => {
     let entries = [];
     try { entries = fs.readdirSync(d, { withFileTypes: true }); } catch (e) { return; }
     for (const e of entries) {
       const p = path.join(d, e.name);
-      if (e.isDirectory() && depth < 2 && !/^raw$/i.test(e.name)) walk(p, depth + 1);
-      else if (e.isFile() && Naming.kindOf(e.name) === 'jpeg') out.push(p);
+      if (e.isDirectory() && depth < 2 && (all || !/^raw$/i.test(e.name))) walk(p, depth + 1);
+      else if (e.isFile() && (Naming.kindOf(e.name) === 'jpeg' || (all && Naming.kindOf(e.name) === 'raw'))) out.push(p);
     }
   };
   walk(dir, 0);
@@ -25,4 +26,6 @@ function folderJpegs(dir) {
   return dated.map((d) => d.p);
 }
 
-module.exports = { folderJpegs };
+const folderPhotos = (dir) => folderJpegs(dir, true);
+
+module.exports = { folderJpegs, folderPhotos };
