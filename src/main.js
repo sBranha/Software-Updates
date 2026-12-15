@@ -50,6 +50,7 @@ const restartFlag = path.join(app.getPath('userData'), 'restart-hidden');
 let startHidden = process.argv.includes('--hidden');
 try { if (fs.existsSync(restartFlag)) { startHidden = true; fs.unlinkSync(restartFlag); } } catch (e) { /* ignore */ }
 let updater = null;
+let justUpdated = '';
 
 function helperPath() {
   return app.isPackaged
@@ -530,7 +531,7 @@ function runFlickr(historyId, events) {
 
 function registerIpc() {
   ipcMain.handle('state', () => ({
-    settings: publicSettings(), history: store.history, sources: publicSources(), flickrProgress: flickrState, cloudProgress: cloudState, update: updater ? updater.state : null,
+    settings: publicSettings(), history: store.history, sources: publicSources(), flickrProgress: flickrState, cloudProgress: cloudState, update: updater ? updater.state : null, justUpdated,
     datePresets: Naming.DATE_PRESETS, version: app.getVersion(),
     helperAvailable: helper.available, platform: process.platform
   }));
@@ -718,6 +719,10 @@ app.whenReady().then(() => {
   createWindow();
   createTray();
   applyLoginItem();
+  // Remember which version ran last, so the app can say "Updated to …" once after an update.
+  const prev = store.settings.lastVersion;
+  justUpdated = prev && prev !== app.getVersion() ? app.getVersion() : '';
+  store.setSettings({ lastVersion: app.getVersion() });
   startUpdater();
   helper.on('devices', (d) => { onDevices(d).catch(() => {}); });
   helper.startWatch();

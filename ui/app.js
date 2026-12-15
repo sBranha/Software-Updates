@@ -776,6 +776,7 @@
     S.flickr = st.flickrProgress;
     S.cloud = Object.assign({}, st.cloudProgress);
     S.update = st.update;
+    if (st.justUpdated) setTimeout(() => toast(`Updated to CapturePace ${st.justUpdated}`, 'The update installed by itself. Your settings and history are all here.'), 800);
     Object.assign(S, { settings: st.settings, history: st.history, sources: st.sources, datePresets: st.datePresets, version: 'v' + st.version, platform: st.platform, helperAvailable: st.helperAvailable });
     document.getElementById('version').textContent = S.version;
     api.devices().then((d) => { S.devices = d || []; if (S.screen === 'settings' || S.view === 'waiting') render(); });
