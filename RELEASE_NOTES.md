@@ -1,7 +1,8 @@
-Photo Import 0.3.1 for Windows.
+CapturePace 0.4.0 for Windows and Mac. Photo Import is now called CapturePace.
 
-- **Better camera detection.** It finds the photo (DCIM) folder on more camera brands, including Sony, and keeps checking for about a minute when a camera isn't ready the moment it's plugged in.
-- **USB devices list** in Settings: shows every camera or phone Windows sees and what Photo Import found on it, with a Check again button. If a camera still isn't recognized, a screenshot of this list shows exactly why.
-- The start screen tells you when Windows sees a camera but no photos were found.
+- **New name and icon.** Your settings, import history, cameras and Flickr sign-in carry over the first time it starts.
+- **Mac version.** Works with memory cards in a card reader. (Plugging a camera in by USB is Windows only for now.)
 
-Download **Photo-Import-Setup-0.3.1.exe** below and run it. It installs over the earlier version and keeps your settings.
+**Windows:** download **CapturePace-Setup-0.4.0.exe** and run it. Close Photo Import from the tray first; it installs over it.
+
+**Mac:** download **CapturePace-0.4.0-mac.dmg**, open it and drag CapturePace to Applications. The first time, right-click CapturePace and choose Open (or go to System Settings, Privacy & Security, and click Open Anyway), because it isn't signed with an Apple developer account yet.

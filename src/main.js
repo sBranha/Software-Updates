@@ -1,4 +1,4 @@
-// Photo Import: main process.
+// CapturePace: main process.
 const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, Notification, nativeImage, safeStorage } = require('electron');
 const fs = require('fs');
 const path = require('path');
@@ -10,6 +10,17 @@ const { folderJpegs } = require('./lib/folders');
 const { Importer } = require('./importer');
 const { ThumbJob } = require('./thumbs');
 const { Flickr, FlickrUpload } = require('./flickr');
+
+// The app used to be called Photo Import. Bring its settings, history and
+// "already imported" list across the first time CapturePace starts.
+try {
+  const oldData = path.join(app.getPath('appData'), 'Photo Import');
+  const newData = app.getPath('userData');
+  if (!fs.existsSync(path.join(newData, 'settings.json')) && fs.existsSync(oldData)) {
+    const skip = /[\\/](Cache|Code Cache|GPUCache|DawnCache|blob_storage|Crashpad|Singleton\w*|lockfile)([\\/]|$)/;
+    fs.cpSync(oldData, newData, { recursive: true, force: false, errorOnExist: false, filter: (src) => !skip.test(src.slice(oldData.length)) });
+  }
+} catch (e) { /* start fresh if the copy fails */ }
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -55,7 +66,7 @@ function createWindow() {
     minWidth: 760,
     minHeight: 600,
     backgroundColor: '#14171d',
-    title: 'Photo Import',
+    title: 'CapturePace',
     show: false,
     autoHideMenuBar: true,
     icon: path.join(__dirname, '..', 'assets', 'icon.png'),
@@ -75,9 +86,9 @@ function createWindow() {
 function createTray() {
   const img = nativeImage.createFromPath(path.join(__dirname, '..', 'assets', 'tray.png'));
   tray = new Tray(img);
-  tray.setToolTip('Photo Import: waiting for a camera');
+  tray.setToolTip('CapturePace: waiting for a camera');
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Open Photo Import', click: showWindow },
+    { label: 'Open CapturePace', click: showWindow },
     { type: 'separator' },
     { label: 'Quit', click: () => { quitting = true; app.quit(); } }
   ]));
@@ -118,7 +129,7 @@ function setSources(next) {
     sources.set(s.id, Object.assign(sources.get(s.id) || {}, s));
   }
   if (added.length || before.size !== sources.size) send('sources', publicSources());
-  if (tray) tray.setToolTip(sources.size ? `Photo Import: ${sources.size} source(s) connected` : 'Photo Import: waiting for a camera');
+  if (tray) tray.setToolTip(sources.size ? `CapturePace: ${sources.size} source(s) connected` : 'CapturePace: waiting for a camera');
   for (const s of added) announce(s);
 }
 
@@ -500,6 +511,7 @@ function registerIpc() {
 }
 
 app.on('second-instance', showWindow);
+app.on('activate', () => { if (store) showWindow(); });
 app.on('before-quit', () => { quitting = true; if (helper) helper.stop(); });
 app.on('window-all-closed', () => { if (!store || !store.settings.keepInTray) app.quit(); });
 

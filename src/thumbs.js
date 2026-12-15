@@ -77,7 +77,7 @@ class ThumbJob {
     }
 
     if (!this.helper || !this.helper.available) return;
-    const planFile = path.join(os.tmpdir(), `photo-import-thumbs-${Date.now()}.json`);
+    const planFile = path.join(os.tmpdir(), `capturepace-thumbs-${Date.now()}.json`);
     fs.writeFileSync(planFile, JSON.stringify(missing.map((m) => ({ src: m.file.path, dest: m.dest }))), 'utf8');
     await new Promise((resolve) => {
       const child = spawn(this.helper.exe, ['thumbs', this.source.deviceId, planFile], { windowsHide: true });

@@ -1,4 +1,4 @@
-/* Photo Import: screens. */
+/* CapturePace: screens. */
 (function () {
   const api = window.api;
   const $screen = document.getElementById('screen');
@@ -85,11 +85,11 @@
     $screen.innerHTML = `<div class="waiting">
       <div class="big-icon"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#7fb0ff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></div>
       <h1>${S.sources.length ? 'Choose what to import' : 'Plug in your camera'}</h1>
-      <div class="sub" style="max-width:460px">${S.sources.length ? 'Pick a camera or memory card.' : 'Connect your camera by USB and turn it on, or insert a memory card. Photo Import opens it automatically.'}</div>
+      <div class="sub" style="max-width:460px">${S.sources.length ? 'Pick a camera or memory card.' : 'Connect your camera by USB and turn it on, or insert a memory card. CapturePace opens it automatically.'}</div>
       ${S.error ? `<div class="alert" style="max-width:460px">${esc(S.error)}</div>` : ''}
       <div class="source-list">${list}</div>
       ${!S.sources.length && S.devices.some((d) => !/^Ready/.test(d.status)) ? `<div class="panel" style="width:min(460px,100%);text-align:left">
-        <div class="title">Windows sees: ${esc(S.devices.filter((d) => !/^Ready/.test(d.status)).map((d) => d.name).join(', '))}</div>
+        <div class="title">Your computer sees: ${esc(S.devices.filter((d) => !/^Ready/.test(d.status)).map((d) => d.name).join(', '))}</div>
         <div class="sub">${esc(S.devices.filter((d) => !/^Ready/.test(d.status)).map((d) => d.status).join('; '))}. If it's your camera, set its USB Connection to MTP or Mass Storage, then click Check again.</div>
         <div class="row"><button class="btn" data-act="recheck">Check again</button><button class="btn" data-act="goto-settings">Details</button></div></div>` : ''}
       ${S.flickr && !S.flickr.finished ? `<div style="width:min(460px,100%)">${flickrPanel()}</div>` : ''}
@@ -302,7 +302,7 @@
     $screen.innerHTML = `<div class="wrap">
       <h2>Settings</h2>
       <div class="panel"><div class="title">Cameras</div><div class="sub">Each camera is recognized by its serial number.</div>${camRows}</div>
-      <div class="panel"><div class="row" style="justify-content:space-between"><div><div class="title">USB devices Windows sees</div><div class="sub">What Photo Import found on each one. Useful if a camera isn't recognized.</div></div><button class="btn" data-act="recheck">Check again</button></div>
+      <div class="panel"><div class="row" style="justify-content:space-between"><div><div class="title">USB devices the computer sees</div><div class="sub">What CapturePace found on each one. Useful if a camera isn't recognized.</div></div><button class="btn" data-act="recheck">Check again</button></div>
         ${S.devices.length ? S.devices.map((d) => `<div style="border-top:1px solid var(--line);padding-top:10px"><div class="row" style="justify-content:space-between"><b>${esc(d.name)}</b><span style="font-size:12px;font-weight:700;color:${/^Ready/.test(d.status) ? '#3ddc84' : '#ffd23f'}">${esc(d.status)}</span></div>${d.detail ? `<div class="sub" style="overflow-wrap:anywhere">${esc(d.detail)}</div>` : ''}</div>`).join('') : '<div class="sub">No cameras or phones are connected by USB right now.</div>'}</div>
       <div class="panel"><div class="setting"><div class="grow"><div class="title">Save folders to</div><div class="sub">${esc(st.mainFolder || 'Not set')}</div></div><button class="btn" data-act="choose-main">Browse…</button></div></div>
       ${sw('backupOn', 'Backup copy', 'Copy every import to a second drive too.', `<div class="setting"><div class="grow sub">Backup folder: <b style="color:var(--text)">${esc(st.backupFolder || 'Not chosen yet')}</b></div><button class="btn" data-act="choose-backup">Browse…</button></div>`)}
@@ -314,11 +314,11 @@
         ${st.useCustomPattern ? `<input class="text plain" style="max-width:280px" value="${esc(st.customPattern)}" data-change="custom" aria-label="Custom date pattern"><div class="sub">Use yyyy or yy for the year, MM or M for the month, dd or d for the day.</div>` : ''}</div>
       ${flickrSettings()}
       ${sw('soundOn', 'Sound when done', 'Plays once after all photos finish importing.', `<div class="setting"><div class="grow sub">Sound: <b style="color:var(--text)">${esc(st.soundName || 'Default chime')}</b></div><button class="btn" data-act="test-sound">Test</button><button class="btn" data-act="choose-sound">Browse…</button><button class="btn" data-act="default-sound">Use default</button></div>`)}
-      ${sw('popupOn', 'Pop-up when done', 'Shows a Windows notification when an import finishes.')}
+      ${sw('popupOn', 'Pop-up when done', 'Shows a notification when an import finishes.')}
       ${sw('openFolderWhenDone', 'Open the folder when done', 'Opens the new event folder in File Explorer.')}
-      ${sw('startWithWindows', 'Start with Windows', 'Runs quietly in the tray so it opens as soon as you plug in the camera.')}
-      ${sw('keepInTray', 'Keep running when closed', 'Closing the window leaves Photo Import in the tray, watching for your camera.')}
-      <div class="sub">Photo Import ${esc(S.version)} · settings are saved on this computer.</div>
+      ${sw('startWithWindows', 'Start with the computer', 'Runs quietly in the background so it opens as soon as you plug in the camera.')}
+      ${sw('keepInTray', 'Keep running when closed', 'Closing the window leaves CapturePace in the tray, watching for your camera.')}
+      <div class="sub">CapturePace ${esc(S.version)} · settings are saved on this computer.</div>
     </div>`;
   }
 

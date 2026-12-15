@@ -114,7 +114,7 @@ class Importer {
         }
       }
     } else if (toCopy.length) {
-      const planFile = path.join(os.tmpdir(), `photo-import-plan-${Date.now()}.json`);
+      const planFile = path.join(os.tmpdir(), `capturepace-plan-${Date.now()}.json`);
       fs.writeFileSync(planFile, JSON.stringify(toCopy.map((i) => ({ src: i.src, dest: i.dest }))), 'utf8');
       await new Promise((resolve) => {
         const child = spawn(this.helper.exe, ['copy', this.source.deviceId, planFile], { windowsHide: true });
