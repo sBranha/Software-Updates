@@ -17,7 +17,7 @@
   const time = (ms) => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   const day = (ms) => new Date(ms).toLocaleDateString([], { weekday: 'short', month: 'numeric', day: 'numeric' });
   const fmtNum = (n) => Number(n || 0).toLocaleString('en-US');
-  const rgbOf = (label) => (label ? Icons.colorFor(label, S.settings.categories) : ['#7d8491', '125,132,145']);
+  const rgbOf = (label) => (label ? Icons.colorFor(label, S.settings.categories) : ['#8f8070', '143,128,112']);
   const source = () => S.sources.find((s) => s.id === S.sourceId) || (S.scan && S.scan.source);
   const camLabel = (s) => (s ? (s.nickname || s.name || s.model || 'Camera') : '');
 
@@ -74,7 +74,7 @@
     return renderWaiting();
   }
 
-  const CAMERA_SVG = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#7fb0ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+  const CAMERA_SVG = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ffa45c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
 
   function renderWaiting() {
     const list = S.sources.map((s) => `
@@ -84,7 +84,7 @@
         <span class="live"></span>
       </button>`).join('');
     $screen.innerHTML = `<div class="waiting">
-      <div class="big-icon"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#7fb0ff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></div>
+      <div class="big-icon"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#ffa45c" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></div>
       <h1>${S.sources.length ? 'Choose what to import' : 'Plug in your camera'}</h1>
       <div class="sub" style="max-width:460px">${S.sources.length ? 'Pick a camera or memory card.' : 'Connect your camera by USB and turn it on, or insert a memory card. CapturePace opens it automatically.'}</div>
       ${S.error ? `<div class="alert" style="max-width:460px">${esc(S.error)}</div>` : ''}
@@ -101,7 +101,7 @@
 
   function renderLoading() {
     $screen.innerHTML = `<div class="waiting">
-      <svg class="spin" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#7fb0ff" stroke-width="2.2" stroke-linecap="round"><path d="M12 3a9 9 0 1 1-9 9"/></svg>
+      <svg class="spin" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#ffa45c" stroke-width="2.2" stroke-linecap="round"><path d="M12 3a9 9 0 1 1-9 9"/></svg>
       <h1>Reading ${esc(camLabel(source()) || 'the card')}…</h1>
       <div class="sub">${S.scanCount ? fmtNum(S.scanCount) + ' files found so far' : 'Looking for photos'}</div>
     </div>`;
@@ -149,7 +149,7 @@
     const tabs = multi ? `<div class="event-tabs">${evs.map((ev, i) => {
       const [c, rgb] = rgbOf(ev.category);
       const on = i === S.activeEvent;
-      return `<button class="event-tab" data-act="pick-event" data-arg="${i}" style="border:${on ? `2px solid ${c}` : '1px solid #2c323c'};background:${on ? `rgba(${rgb},.12)` : 'var(--panel)'}">
+      return `<button class="event-tab" data-act="pick-event" data-arg="${i}" style="border:${on ? `2px solid ${c}` : '1px solid #3d3127'};background:${on ? `rgba(${rgb},.12)` : 'var(--panel)'}">
         <span style="font-size:14px;font-weight:700">Event ${i + 1} · ${esc(day(ev.firstTime))}</span>
         <span class="sub">${fmtNum(ev.count)} photos · ${esc(time(ev.firstTime))}–${esc(time(ev.lastTime))}</span>
         <span style="display:inline-flex;align-items:center;gap:6px;font-weight:600;color:${c}"><span class="dot" style="background:${c}"></span>${esc(ev.category || 'Choose a category')}</span></button>`;
@@ -158,7 +158,7 @@
     const cats = S.settings.categories.map((label) => {
       const [c, rgb] = rgbOf(label);
       const on = active && label === active.category;
-      return `<button class="cat" data-act="pick-cat" data-arg="${esc(label)}" style="border:${on ? `2px solid ${c}` : '1px solid #2c323c'};background:${on ? `rgba(${rgb},.16)` : 'var(--panel)'};${on ? `box-shadow:0 0 0 4px rgba(${rgb},.14),0 10px 28px rgba(${rgb},.28)` : ''}">
+      return `<button class="cat" data-act="pick-cat" data-arg="${esc(label)}" style="border:${on ? `2px solid ${c}` : '1px solid #3d3127'};background:${on ? `rgba(${rgb},.16)` : 'var(--panel)'};${on ? `box-shadow:0 0 0 4px rgba(${rgb},.14),0 10px 28px rgba(${rgb},.28)` : ''}">
         ${Icons.svg(label, c)}<span>${esc(label)}</span>
         <span class="x" data-act="remove-cat" data-arg="${esc(label)}" title="Remove ${esc(label)}" role="button" aria-label="Remove ${esc(label)}">×</span></button>`;
     }).join('');
@@ -171,7 +171,7 @@
         ${ev.folder ? `<b>${esc(ev.folder)}</b>` : `<b style="color:var(--muted)">${multi ? `Event ${evs.indexOf(ev) + 1}: ` : ''}choose a category</b>`}<span class="sub">${fmtNum(ev.count)} photos</span>${chips && ev.folder ? `<span style="display:flex;gap:6px">${chips}</span>` : ''}</div>`;
     }).join('');
 
-    const [ac, argb] = active && active.category ? rgbOf(active.category) : ['#4f8cff', '79,140,255'];
+    const [ac, argb] = active && active.category ? rgbOf(active.category) : ['#ff7a1a', '79,140,255'];
     const missing = evs.filter((e) => !e.category).length;
     $screen.innerHTML = `<div class="wrap">
       <div class="panel" style="flex-direction:row;align-items:center;gap:14px">
@@ -193,7 +193,7 @@
         </div>
         <div class="strip" id="strip">${strip}</div>
         <div class="row" style="justify-content:space-between">
-          <label class="row sub" style="gap:10px">Thumbnail size <input type="range" min="32" max="140" step="4" value="${size}" data-change="thumb" style="width:160px;accent-color:#7fb0ff"></label>
+          <label class="row sub" style="gap:10px">Thumbnail size <input type="range" min="32" max="140" step="4" value="${size}" data-change="thumb" style="width:160px;accent-color:#ffa45c"></label>
           <div class="row" style="gap:6px"><span class="sub">Jump to</span>${evs.map((ev, i) => { const [c] = rgbOf(ev.category); return `<button class="btn" style="min-height:32px" data-act="jump" data-arg="${ev.start}"><span class="dot" style="background:${c}"></span>Event ${i + 1}</button>`; }).join('')}</div>
         </div>
         ${tabs}
@@ -226,7 +226,7 @@
     const pct = p.total ? p.done / p.total : 0;
     const finished = S.view === 'done';
     const r = S.result;
-    const ring = '#7fb0ff';
+    const ring = '#ffa45c';
     const bars = S.importEvents.map((ev, i) => {
       const [c] = rgbOf(ev.category);
       const done = p.perEvent[i] || 0, total = p.perEventTotal[i] || 1;
@@ -240,18 +240,18 @@
     $screen.innerHTML = `<div class="wrap">
       <h2>${finished ? (r.cancelled ? 'Import stopped' : 'Imported') : 'Importing'} ${S.importEvents.length > 1 ? S.importEvents.length + ' events' : ''}</h2>
       <div class="panel" style="flex-direction:row;align-items:center;gap:28px;flex-wrap:wrap">
-        <div class="ring-wrap"><svg width="132" height="132" viewBox="0 0 132 132"><circle cx="66" cy="66" r="54" fill="none" stroke="#262b34" stroke-width="12"/>
-          <circle cx="66" cy="66" r="54" fill="none" stroke="${ring}" stroke-width="12" stroke-linecap="round" stroke-dasharray="339.3" stroke-dashoffset="${(339.3 * (1 - pct)).toFixed(1)}" transform="rotate(-90 66 66)" style="filter:drop-shadow(0 0 8px rgba(127,176,255,.45));transition:stroke-dashoffset .2s linear"/></svg>
+        <div class="ring-wrap"><svg width="132" height="132" viewBox="0 0 132 132"><circle cx="66" cy="66" r="54" fill="none" stroke="#2b231c" stroke-width="12"/>
+          <circle cx="66" cy="66" r="54" fill="none" stroke="${ring}" stroke-width="12" stroke-linecap="round" stroke-dasharray="339.3" stroke-dashoffset="${(339.3 * (1 - pct)).toFixed(1)}" transform="rotate(-90 66 66)" style="filter:drop-shadow(0 0 8px rgba(255,122,26,.45));transition:stroke-dashoffset .2s linear"/></svg>
           <div class="pct">${Math.round(pct * 100)}%</div></div>
         <div class="grow" style="min-width:240px;display:flex;flex-direction:column;gap:12px">
-          <div style="font-size:18px;font-weight:800;display:flex;align-items:center;gap:8px">${finished ? '' : '<svg class="spin" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7fb0ff" stroke-width="2.4" stroke-linecap="round"><path d="M12 3a9 9 0 1 1-9 9"/></svg>'}${esc(status)}</div>
+          <div style="font-size:18px;font-weight:800;display:flex;align-items:center;gap:8px">${finished ? '' : '<svg class="spin" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ffa45c" stroke-width="2.4" stroke-linecap="round"><path d="M12 3a9 9 0 1 1-9 9"/></svg>'}${esc(status)}</div>
           ${bars}
           ${!finished && p.file ? `<div class="sub">${esc(p.file)}</div>` : ''}
         </div>
       </div>
       <div class="row" style="align-items:stretch">
         <div class="panel grow" style="flex-direction:row;align-items:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#3ddc84" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><div><div class="title">Every copy checked</div><div class="sub">File size matches the card</div></div></div>
-        <div class="panel grow" style="flex-direction:row;align-items:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#7fb0ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h6"/></svg><div><div class="title">Stays on card</div><div class="sub">Nothing is deleted</div></div></div>
+        <div class="panel grow" style="flex-direction:row;align-items:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffa45c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h6"/></svg><div><div class="title">Stays on card</div><div class="sub">Nothing is deleted</div></div></div>
         ${S.settings.backupOn && S.settings.backupFolder ? `<div class="panel grow" style="flex-direction:row;align-items:center"><div><div class="title">Backup</div><div class="sub">${finished ? esc(r.entry.backup) : 'Copying to ' + esc(S.settings.backupFolder)}</div></div></div>` : ''}
       </div>
       ${finished && (r.flickr || S.flickr) ? flickrPanel() : ''}
@@ -293,7 +293,7 @@
   function sw(key, label, help, extra) {
     const on = !!S.settings[key];
     return `<div class="panel"><div class="setting"><div class="grow"><div class="title">${label}</div><div class="sub">${help}</div></div>
-      <button class="switch ${on ? 'on' : ''}" role="switch" aria-checked="${on}" aria-label="${esc(label)}" data-act="toggle" data-arg="${key}" style="background:${on ? '#4f8cff' : '#343a45'}"><span></span></button></div>${on && extra ? extra : ''}</div>`;
+      <button class="switch ${on ? 'on' : ''}" role="switch" aria-checked="${on}" aria-label="${esc(label)}" data-act="toggle" data-arg="${key}" style="background:${on ? '#ff7a1a' : '#3d3127'}"><span></span></button></div>${on && extra ? extra : ''}</div>`;
   }
 
   function renderSettings() {
@@ -352,7 +352,7 @@
       const jpegOnly = cloudInfo(svc).jpegOnly;
       return `<div class="setting">${cloudDot(svc)}<div class="grow"><div class="title" style="font-size:14px">${esc(cloudName(svc))}</div>
         <div class="sub">${jpegOnly ? 'JPEGs, into an album named like each folder' : 'A copy of each event folder, RAW and JPEG, in CapturePace/'}</div></div>
-        <button class="switch ${on ? 'on' : ''}" role="switch" aria-checked="${on}" aria-label="Send to ${esc(cloudName(svc))}" data-act="cloud-toggle" data-arg="${svc}" style="background:${on ? CLOUD_COLOR[svc] : '#343a45'}"><span></span></button></div>`;
+        <button class="switch ${on ? 'on' : ''}" role="switch" aria-checked="${on}" aria-label="Send to ${esc(cloudName(svc))}" data-act="cloud-toggle" data-arg="${svc}" style="background:${on ? '#ff7a1a' : '#3d3127'}"><span></span></button></div>`;
     }).join('')}</div>`;
   }
 
@@ -368,7 +368,7 @@
         : `${fmtNum(p.done)} of ${fmtNum(p.total)} · ${p.folder || ''}${p.file ? ' · ' + p.file : ''}`;
       return `<div class="panel"><div class="row">${cloudDot(svc)}<div class="grow"><div class="title">${p.finished ? name : 'Uploading to ' + esc(name)}</div><div class="sub">${esc(status)}</div></div>
         ${!p.finished ? `<button class="btn" data-act="cloud-stop" data-arg="${svc}">Stop upload</button>` : ''}</div>
-        ${!p.finished ? `<div class="bar"><span style="width:${(pct * 100).toFixed(1)}%;background:${CLOUD_COLOR[svc]}"></span></div>` : ''}</div>`;
+        ${!p.finished ? `<div class="bar"><span style="width:${(pct * 100).toFixed(1)}%;background:#ff7a1a"></span></div>` : ''}</div>`;
     }).join('');
   }
 
@@ -388,7 +388,7 @@
         return `<div class="panel"><div class="setting">${cloudDot(svc)}<div class="grow"><div class="title">${esc(name)}</div><div class="sub">Connected${info.account ? ` as <b style="color:var(--text)">${esc(info.account)}</b>` : ''}</div></div>
           <button class="btn" data-act="cloud-disconnect" data-arg="${svc}">Disconnect</button></div>
           <div class="setting"><div class="grow"><div class="title" style="font-size:14px">Send to ${esc(name)} after import</div><div class="sub">${info.jpegOnly ? 'JPEGs go into an album named like the folder (unlisted).' : 'Each event folder is copied to CapturePace/ in your ' + esc(name) + ', RAW and JPEG folders included.'} Photos already there are skipped.</div></div>
-          <button class="switch ${on ? 'on' : ''}" role="switch" aria-checked="${on}" aria-label="Send to ${esc(name)} after import" data-act="cloud-toggle" data-arg="${svc}" style="background:${on ? CLOUD_COLOR[svc] : '#343a45'}"><span></span></button></div></div>`;
+          <button class="switch ${on ? 'on' : ''}" role="switch" aria-checked="${on}" aria-label="Send to ${esc(name)} after import" data-act="cloud-toggle" data-arg="${svc}" style="background:${on ? '#ff7a1a' : '#3d3127'}"><span></span></button></div></div>`;
       }
       const f = form(svc);
       const keyLabel = svc === 'dropbox' ? 'App key' : svc === 'onedrive' ? 'Application (client) ID' : svc === 'gdrive' ? 'Client ID' : 'API key';
@@ -406,7 +406,7 @@
   }
 
   // ---------- Flickr ----------
-  const FLICKR_DOTS = '<span class="flickr-dots" aria-hidden="true"><i style="background:#4f8cff"></i><i style="background:#ff6b9a"></i></span>';
+  const FLICKR_DOTS = '<span class="flickr-dots" aria-hidden="true"><i style="background:#ff7a1a"></i><i style="background:#ff6b9a"></i></span>';
   const PRIVACY = [['private', 'Only me'], ['family', 'Family'], ['friends', 'Friends'], ['friendsfamily', 'Friends & family'], ['public', 'Public']];
 
   function flickrRow() {
@@ -422,7 +422,7 @@
     return `<div class="panel" style="flex-direction:row;align-items:center;gap:14px;${on ? 'border-color:rgba(255,107,154,.45);background:rgba(255,107,154,.08)' : ''}">${FLICKR_DOTS}
       <div class="grow"><div class="title">Send to Flickr</div>
       <div class="sub">${rawOnly ? 'Flickr takes JPEGs. Set File types to RAW + JPEG or JPEG only to use this.' : `After the copy finishes, uploads the JPEGs oldest first to an album named like each folder · ${esc(privacy)}`}</div></div>
-      <button class="switch ${on ? 'on' : ''}" role="switch" aria-checked="${on}" aria-label="Send to Flickr" data-act="toggle" data-arg="flickrOn" style="background:${on ? '#ff6b9a' : '#343a45'}"><span></span></button></div>`;
+      <button class="switch ${on ? 'on' : ''}" role="switch" aria-checked="${on}" aria-label="Send to Flickr" data-act="toggle" data-arg="flickrOn" style="background:${on ? '#ff6b9a' : '#3d3127'}"><span></span></button></div>`;
   }
 
   function flickrPanel() {
@@ -444,7 +444,7 @@
       return `<div class="panel"><div class="setting">${FLICKR_DOTS}<div class="grow"><div class="title">Flickr</div><div class="sub">Connected as <b style="color:var(--text)">${esc(f.username || 'your account')}</b></div></div>
         <button class="btn" data-act="flickr-disconnect">Disconnect</button></div>
         <div class="setting"><div class="grow"><div class="title" style="font-size:14px">Send to Flickr after import</div><div class="sub">JPEGs only, full size, oldest first. Albums are named like the folder; past 999 photos it starts "… 2".</div></div>
-        <button class="switch ${S.settings.flickrOn ? 'on' : ''}" role="switch" aria-checked="${!!S.settings.flickrOn}" aria-label="Send to Flickr after import" data-act="toggle" data-arg="flickrOn" style="background:${S.settings.flickrOn ? '#ff6b9a' : '#343a45'}"><span></span></button></div>
+        <button class="switch ${S.settings.flickrOn ? 'on' : ''}" role="switch" aria-checked="${!!S.settings.flickrOn}" aria-label="Send to Flickr after import" data-act="toggle" data-arg="flickrOn" style="background:${S.settings.flickrOn ? '#ff6b9a' : '#3d3127'}"><span></span></button></div>
         <div class="row"><span class="sub">Who can see new uploads</span><div class="seg">${PRIVACY.map(([k, l]) => `<button class="${S.settings.flickrPrivacy === k ? 'on' : ''}" data-act="flickr-privacy" data-arg="${k}">${l}</button>`).join('')}</div></div></div>`;
     }
     const waiting = S.flickrStep === 'code';
