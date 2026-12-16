@@ -5,7 +5,7 @@ const path = require('path');
 const { spawn } = require('child_process');
 const readline = require('readline');
 const { EventEmitter } = require('events');
-const { captureDate } = require('./lib/exif');
+const { captureInfo } = require('./lib/exif');
 const Naming = require('./lib/naming');
 
 function listDcimDrives() {
@@ -56,8 +56,10 @@ async function driveFiles(source, onProgress) {
     let st;
     try { st = fs.statSync(p); } catch (e) { continue; }
     const k = Naming.kindOf(p);
-    const d = (k === 'jpeg' || k === 'raw') ? captureDate(p) : null;
-    files.push({ path: p, name: path.basename(p), size: st.size, date: (d || st.mtime).toISOString(), storage: source.name });
+    const info = (k === 'jpeg' || k === 'raw') ? captureInfo(p) : { date: null, rating: 0 };
+    // Protected in camera = read-only on the card.
+    const locked = (st.mode & 0o200) === 0;
+    files.push({ path: p, name: path.basename(p), size: st.size, date: (info.date || st.mtime).toISOString(), storage: source.name, rating: info.rating, rated: info.rating > 0 || locked });
     if (i % 100 === 0) {
       onProgress && onProgress(files.length);
       await new Promise((r) => setImmediate(r));
@@ -124,7 +126,7 @@ class CameraHelper extends EventEmitter {
     let error = null;
     await this.run(['files', id], (msg) => {
       if (msg.type === 'file') {
-        files.push({ path: msg.path, name: msg.name, size: msg.size, date: msg.date ? new Date(msg.date).toISOString() : null, storage: msg.storage || storageLabel });
+        files.push({ path: msg.path, name: msg.name, size: msg.size, date: msg.date ? new Date(msg.date).toISOString() : null, storage: msg.storage || storageLabel, rated: typeof msg.rated === 'boolean' ? msg.rated : undefined });
         if (files.length % 100 === 0 && onProgress) onProgress(files.length);
       } else if (msg.type === 'error') error = msg.message;
     });

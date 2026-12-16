@@ -28,4 +28,22 @@ function folderJpegs(dir, all) {
 
 const folderPhotos = (dir) => folderJpegs(dir, true);
 
-module.exports = { folderJpegs, folderPhotos };
+// Highest number already used for renamed files in an event folder,
+// e.g. 12 when Basketball_12-11-26_0012.JPG is there (RAW and JPEG folders included).
+function highestNumber(dir, prefix) {
+  const esc = String(prefix).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp('^' + esc + '_(\\d+)\\.[^.]+$', 'i');
+  let max = 0;
+  const look = (d, depth) => {
+    let entries = [];
+    try { entries = fs.readdirSync(d, { withFileTypes: true }); } catch (e) { return; }
+    for (const e of entries) {
+      if (e.isDirectory() && depth < 1) look(path.join(d, e.name), depth + 1);
+      else if (e.isFile()) { const m = re.exec(e.name); if (m) max = Math.max(max, Number(m[1])); }
+    }
+  };
+  look(dir, 0);
+  return max;
+}
+
+module.exports = { folderJpegs, folderPhotos, highestNumber };

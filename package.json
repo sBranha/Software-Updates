@@ -1,7 +1,7 @@
 {
   "name": "photo-import",
   "productName": "CapturePace",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "description": "Plug in your camera, click the event, and your photos land in dated, named folders.",
   "main": "src/main.js",
   "author": "sBranha",

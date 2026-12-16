@@ -194,6 +194,17 @@ public static class Program
         return null;
     }
 
+    // Photos protected in the camera show up as read-only / not deletable over USB.
+    // Returns null when the camera doesn't say.
+    static bool? Protected(object info)
+    {
+        var attrs = Prop(info, "Attributes")?.ToString();
+        if (!string.IsNullOrEmpty(attrs)) return attrs.IndexOf("ReadOnly", StringComparison.OrdinalIgnoreCase) >= 0;
+        var canDelete = Prop(info, "CanDelete");
+        if (canDelete is bool b) return !b;
+        return null;
+    }
+
     static void ListFiles(string id)
     {
         var d = Find(id);
@@ -207,11 +218,13 @@ public static class Program
                 {
                     long size = 0;
                     DateTime? date = null;
+                    bool? rated = null;
                     try
                     {
                         var info = d.GetFileInfo(path);
                         size = Convert.ToInt64(Prop(info, "Length") ?? 0L);
                         date = FileDate(info);
+                        rated = Protected(info);
                     }
                     catch
                     {
@@ -224,7 +237,8 @@ public static class Program
                         name = Path.GetFileName(path.Replace('\\', '/')),
                         size,
                         date = date?.ToString("yyyy-MM-ddTHH:mm:ss"),
-                        storage
+                        storage,
+                        rated
                     });
                     count++;
                 }

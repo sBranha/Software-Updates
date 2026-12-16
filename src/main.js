@@ -1,16 +1,17 @@
 // CapturePace: main process.
-const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, Notification, nativeImage, safeStorage } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, Notification, nativeImage, safeStorage, clipboard } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { Store } = require('./lib/store');
 const Naming = require('./lib/naming');
 const Grouping = require('./lib/grouping');
 const { listDcimDrives, driveFiles, CameraHelper } = require('./sources');
-const { folderJpegs, folderPhotos } = require('./lib/folders');
+const { folderJpegs, folderPhotos, highestNumber } = require('./lib/folders');
 const { Importer } = require('./importer');
 const { ThumbJob } = require('./thumbs');
 const { Flickr, FlickrUpload } = require('./flickr');
 const Cloud = require('./cloud');
+const { execFile } = require('child_process');
 const { Updater } = require('./updater');
 
 // The app used to be called Photo Import. Bring its settings, history and
@@ -310,6 +311,23 @@ function uploadCloudFolders(svc, historyId, folders) {
   return { total, name, folders: events.map((e) => e.folder) };
 }
 
+// Safely ejects a memory card so it can be pulled out.
+function ejectSource(source) {
+  return new Promise((resolve, reject) => {
+    if (!source || source.kind === 'camera' || !source.root) return reject(new Error('Unplug the camera when you like; nothing is being copied.'));
+    const done = (err) => (err ? reject(new Error('Windows could not eject the card. Close any open photos from it and try again.')) : resolve(true));
+    if (process.platform === 'win32') {
+      const drive = String(source.root).replace(/[\\/]+$/, '');
+      if (!/^[A-Z]:$/i.test(drive)) return reject(new Error('Unknown drive.'));
+      execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `(New-Object -ComObject Shell.Application).Namespace(17).ParseName('${drive}').InvokeVerb('Eject')`], { windowsHide: true, timeout: 20000 }, (err) => done(err));
+    } else if (process.platform === 'darwin') {
+      execFile('diskutil', ['eject', source.root], { timeout: 20000 }, (err) => done(err));
+    } else {
+      execFile('udisksctl', ['unmount', '-b', source.root], { timeout: 20000 }, (err) => done(err));
+    }
+  });
+}
+
 function stillThere(file) {
   try {
     if (!fs.existsSync(path.parse(file).root)) return true;
@@ -375,6 +393,7 @@ async function openSource(id) {
   }
   if (gone.length) store.forget(gone);
   const shots = Grouping.shotsFromFiles(files);
+  for (const sh of shots) sh.rated = sh.files.some((f) => f.rated);
   scan = { source, shots };
   const fresh = shots.filter((s) => !s.imported);
   if (thumbJob) thumbJob.cancel();
@@ -391,12 +410,15 @@ async function openSource(id) {
       key: s.key, time: s.time,
       kinds: [...new Set(s.files.map((f) => Naming.kindOf(f.name)))],
       name: s.files[0].name.replace(/\.[^.]+$/, ''),
-      size: s.files.reduce((a, f) => a + (f.size || 0), 0)
-    }))
+      size: s.files.reduce((a, f) => a + (f.size || 0), 0),
+      rated: !!s.rated
+    })),
+    ratedCount: fresh.filter((s) => s.rated).length,
+    ratingKnown: source.kind !== 'camera' || files.some((f) => f.rated !== undefined)
   };
 }
 
-async function startImport({ sourceId, events }) {
+async function startImport({ sourceId, events, ratedOnly }) {
   if (importer) throw new Error('An import is already running.');
   if (thumbJob) { thumbJob.cancel(); thumbJob = null; }
   if (!scan || scan.source.id !== sourceId) throw new Error('Open the camera again and retry.');
@@ -406,28 +428,53 @@ async function startImport({ sourceId, events }) {
   const fresh = scan.shots.filter((s) => !s.imported);
   const items = [];
   const summary = [];
+  if (typeof ratedOnly === 'boolean' && ratedOnly !== !!st.ratedOnly) store.setSettings({ ratedOnly });
   events.forEach((ev) => {
-    const shots = fresh.slice(ev.start, ev.end + 1);
+    let shots = fresh.slice(ev.start, ev.end + 1);
+    if (ratedOnly) shots = shots.filter((s) => s.rated);
     if (!shots.length) return;
     const eventIndex = summary.length;
     let files = 0;
     const folder = Naming.folderName(ev.category, new Date(shots[0].time || Date.now()), pattern);
     const base = path.join(st.mainFolder, folder);
     let count = 0;
+    // Optional renaming: Basketball_12-11-26_0001.JPG, numbered after any already in the folder.
+    const prefix = folder.replace(/\s+/g, '_');
+    let number = st.renameOn ? highestNumber(base, prefix) : 0;
     for (const shot of shots) {
       let any = false;
+      if (st.renameOn) number++;
       for (const f of shot.files) {
         if (!Naming.wanted(f.name, st.fileTypes)) continue;
         any = true;
         const sub = Naming.subfolderFor(f.name, st.rawSplit);
-        items.push({ src: f.path, dest: path.join(base, sub, f.name), size: f.size, date: f.date, key: f.key, eventIndex });
+        const name = st.renameOn ? `${prefix}_${String(number).padStart(4, '0')}${path.extname(f.name).toUpperCase()}` : f.name;
+        items.push({ src: f.path, dest: path.join(base, sub, name), size: f.size, date: f.date, key: f.key, eventIndex });
         files++;
       }
       if (any) count++;
     }
-    if (count) summary.push({ folder, path: base, category: ev.category, count, files });
+    if (count) summary.push({ folder, path: base, category: ev.category, count, files, date: new Date(shots[0].time || Date.now()).toISOString() });
   });
-  if (!items.length) throw new Error('Nothing to import with the current file type setting.');
+  if (!items.length) throw new Error(ratedOnly ? 'None of these photos are rated or protected. Turn off "Only rated photos" to import them all.' : 'Nothing to import with the current file type setting.');
+
+  // Make sure there is room before starting.
+  const need = items.reduce((n, it) => n + (it.size || 0), 0);
+  const roomFor = (folder) => {
+    try {
+      fs.mkdirSync(folder, { recursive: true });
+      const sf = fs.statfsSync(folder);
+      return Number(sf.bavail) * Number(sf.bsize);
+    } catch (e) { return Infinity; }
+  };
+  const gb = (b) => (b / 1e9).toFixed(b < 10e9 ? 1 : 0) + ' GB';
+  const margin = 200 * 1024 * 1024;
+  const mainFree = roomFor(st.mainFolder);
+  if (mainFree < need + margin) throw new Error(`Not enough space. These photos need about ${gb(need)}, but the drive with ${st.mainFolder} only has ${gb(mainFree)} free.`);
+  if (st.backupOn && st.backupFolder) {
+    const backupFree = roomFor(st.backupFolder);
+    if (backupFree < need + margin) throw new Error(`Not enough space on the backup drive. These photos need about ${gb(need)}, but ${st.backupFolder} only has ${gb(backupFree)} free.`);
+  }
 
   const backupFolder = st.backupOn && st.backupFolder ? st.backupFolder : '';
   const source = scan.source;
@@ -479,17 +526,40 @@ async function startImport({ sourceId, events }) {
       if (runCloud(svc, entry.id, events)) clouds.push(svc);
     }
   }
-  return Object.assign({ entry, flickr: willUpload, clouds }, result, { doneItems: undefined, failedList: result.failed.slice(0, 50) });
+  const removable = source.kind === 'camera' ? 'camera' : 'card';
+  if (!result.cancelled && removable === 'card' && st.ejectWhenDone) setTimeout(() => ejectSource(source).then(() => send('ejected', { ok: true })).catch((e) => send('ejected', { ok: false, message: e.message })), 1500);
+  return Object.assign({ entry, flickr: willUpload, clouds, removable, autoEject: removable === 'card' && !!st.ejectWhenDone }, result, { doneItems: undefined, failedList: result.failed.slice(0, 50) });
+}
+
+// Flickr tags and album description for an event: the category and the year as tags,
+// plus the description saved for that category in Settings.
+function flickrExtras(category, date) {
+  const st = store.settings;
+  const out = { tags: '', description: '' };
+  if (st.flickrTagsOn !== false) {
+    const tags = [];
+    if (category) tags.push(/\s/.test(category) ? `"${category.replace(/"/g, '')}"` : category);
+    const y = date ? new Date(date).getFullYear() : NaN;
+    if (!Number.isNaN(y)) tags.push(String(y));
+    out.tags = tags.join(' ');
+  }
+  out.description = ((st.flickrDescriptions || {})[category] || '').trim();
+  return out;
+}
+
+function categoryOfFolder(name) {
+  const cats = (store.settings.categories || []).map((c) => (typeof c === 'string' ? c : c && c.name)).filter(Boolean);
+  return cats.sort((a, b) => b.length - a.length).find((c) => String(name).toLowerCase().startsWith(c.toLowerCase())) || '';
 }
 
 function startFlickr(historyId, summary, doneItems) {
-  const events = summary.map((ev, i) => ({
+  const events = summary.map((ev, i) => Object.assign({
     album: ev.folder,
     files: doneItems
       .filter((d) => d.eventIndex === i && Naming.kindOf(d.dest) === 'jpeg')
       .sort((a, b) => new Date(a.date) - new Date(b.date) || (a.dest < b.dest ? -1 : 1))
       .map((d) => d.dest)
-  })).filter((e) => e.files.length);
+  }, flickrExtras(ev.category, ev.date))).filter((e) => e.files.length);
   runFlickr(historyId, events);
 }
 
@@ -497,7 +567,13 @@ function uploadFolders(historyId, folders) {
   if (!flickrClient()) throw new Error('Connect Flickr in Settings first.');
   if (flickrJob) throw new Error('A Flickr upload is already running. Wait for it to finish.');
   const events = folders
-    .map((f) => ({ album: Naming.sanitize(f.album || path.basename(f.path)), files: fs.existsSync(f.path) ? folderJpegs(f.path) : [] }))
+    .map((f) => {
+      const album = Naming.sanitize(f.album || path.basename(f.path));
+      const files = fs.existsSync(f.path) ? folderJpegs(f.path) : [];
+      let date = null;
+      try { date = files[0] ? fs.statSync(files[0]).mtime : null; } catch (e) { /* no date */ }
+      return Object.assign({ album, files }, flickrExtras(categoryOfFolder(album), date));
+    })
     .filter((e) => e.files.length);
   const total = events.reduce((n, e) => n + e.files.length, 0);
   if (!total) throw new Error(folders.some((f) => fs.existsSync(f.path)) ? 'There are no JPEGs in that folder. Flickr only takes JPEGs.' : 'That folder is no longer on this computer.');
@@ -519,9 +595,16 @@ function runFlickr(historyId, events) {
     const text = r.cancelled ? `Flickr upload stopped (${r.done - r.failed} of ${r.total})`
       : r.failed ? `Flickr: ${r.total - r.failed} uploaded, ${r.failed} failed${r.lastError ? ' (' + r.lastError + ')' : ''}`
       : `Uploaded to Flickr: ${r.albums.join(', ')}`;
-    if (historyId) store.updateHistory(historyId, { flickr: text });
+    const nsid = (store.settings.flickr || {}).nsid;
+    const links = nsid ? (r.albumLinks || []).map((a) => ({ title: a.title, url: `https://www.flickr.com/photos/${nsid}/albums/${a.id}` })) : [];
+    let copied = false;
+    if (links.length && !r.cancelled && store.settings.copyFlickrLink !== false) {
+      try { clipboard.writeText(links.map((l) => (links.length > 1 ? `${l.title}: ${l.url}` : l.url)).join('\n')); copied = true; } catch (e) { /* clipboard busy */ }
+    }
+    if (historyId) store.updateHistory(historyId, { flickr: text, flickrLinks: links });
     send('history', store.history);
-    if (store.settings.popupOn && Notification.isSupported()) new Notification({ title: r.failed ? 'Flickr upload finished with problems' : 'Flickr upload finished', body: text }).show();
+    send('flickr-links', { links, copied });
+    if (store.settings.popupOn && Notification.isSupported()) new Notification({ title: r.failed ? 'Flickr upload finished with problems' : 'Flickr upload finished', body: copied ? `${text}. Album link copied, ready to paste.` : text }).show();
   }).catch((e) => {
     if (historyId) store.updateHistory(historyId, { flickr: `Flickr upload failed: ${e.message}` });
     send('history', store.history);
@@ -633,6 +716,12 @@ function registerIpc() {
     return uploadCloudFolders(svc, null, r.filePaths.map((p) => ({ path: p })));
   });
   ipcMain.handle('cloud-cancel', (e, svc) => { if (cloudJobs[svc]) cloudJobs[svc].cancel(); return true; });
+  ipcMain.handle('eject-source', async () => {
+    const source = scan && scan.source;
+    await ejectSource(source);
+    return true;
+  });
+  ipcMain.handle('copy-text', (e, text) => { clipboard.writeText(String(text || '')); return true; });
   ipcMain.handle('update-check', async () => (updater ? updater.check() : null));
   ipcMain.handle('update-install', () => { if (updater && updater.state.state === 'ready') { quitting = true; updater.install(); } return true; });
   ipcMain.handle('update-download', () => { shell.openExternal('https://capturepace.vercel.app/#download'); return true; });

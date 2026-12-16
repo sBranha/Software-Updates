@@ -95,7 +95,7 @@ class Flickr {
     return data;
   }
 
-  async upload(file, { isPublic, isFriend, isFamily }) {
+  async upload(file, { isPublic, isFriend, isFamily }, extra) {
     const fields = Object.assign(this.oauth(), {
       is_public: isPublic ? '1' : '0',
       is_friend: isFriend ? '1' : '0',
@@ -103,7 +103,7 @@ class Flickr {
       hidden: '1',
       content_type: '1',
       safety_level: '1'
-    });
+    }, extra && extra.tags ? { tags: extra.tags } : {});
     fields.oauth_signature = signature('POST', UPLOAD_URL, fields, this.secret, this.tokenSecret);
     const form = new FormData();
     for (const [k, v] of Object.entries(fields)) form.append(k, v);
@@ -175,6 +175,7 @@ class FlickrUpload {
     let done = 0, failed = 0;
     const albums = await this.withRetry(() => this.client.albums());
     const albumNames = [];
+    const albumIds = {};
     for (const ev of events) {
       if (this.cancelled) break;
       let n = 1;
@@ -186,20 +187,24 @@ class FlickrUpload {
         current = albums.find((a) => a.title === title);
       }
       albumNames.push(title);
+      const noteAlbum = () => { if (current && current.id) albumIds[current.title] = current.id; };
+      noteAlbum();
       for (const file of ev.files) {
         if (this.cancelled) break;
         this.onProgress({ done, total, album: title, file: path.basename(file), failed });
         try {
           let id = this.ledger.get(file);
           if (!id) {
-            id = await this.withRetry(() => this.client.upload(file, flags));
+            id = await this.withRetry(() => this.client.upload(file, flags, { tags: ev.tags || '' }));
             this.ledger.set(file, id);
           } else if (this.ledger.inAlbum(file)) {
             done++;
             continue;
           }
           if (!current) {
-            const data = await this.withRetry(() => this.client.call('flickr.photosets.create', { title, primary_photo_id: id }, 'POST'));
+            const params = { title, primary_photo_id: id };
+            if (ev.description) params.description = ev.description;
+            const data = await this.withRetry(() => this.client.call('flickr.photosets.create', params, 'POST'));
             current = { id: data.photoset.id, title, count: 1 };
             albums.push(current);
           } else {
@@ -209,6 +214,7 @@ class FlickrUpload {
             }));
             current.count++;
           }
+          noteAlbum();
           this.ledger.markAlbum(file);
           if (done % 10 === 0) this.ledger.save();
           if (current.count >= ALBUM_LIMIT) {
@@ -226,7 +232,8 @@ class FlickrUpload {
     }
     this.ledger.save();
     this.onProgress({ done, total, album: '', file: '', failed, finished: true, cancelled: this.cancelled });
-    return { done, total, failed, cancelled: this.cancelled, albums: [...new Set(albumNames)], lastError: this.lastError || '' };
+    const names = [...new Set(albumNames)];
+    return { done, total, failed, cancelled: this.cancelled, albums: names, albumLinks: names.filter((t) => albumIds[t]).map((t) => ({ title: t, id: albumIds[t] })), lastError: this.lastError || '' };
   }
 }
 

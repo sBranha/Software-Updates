@@ -45,6 +45,12 @@ function defaultSettings(picturesDir) {
     flickrPrivacy: 'private',
     cloud: {},
     autoUpdate: true,
+    ratedOnly: false,
+    renameOn: false,
+    ejectWhenDone: false,
+    copyFlickrLink: true,
+    flickrTagsOn: true,
+    flickrDescriptions: {},
     cloudOn: {},
     flickr: null
   };

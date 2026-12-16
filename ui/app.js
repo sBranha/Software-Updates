@@ -140,6 +140,17 @@
     </div>`;
   }
 
+  function ratedRow() {
+    const on = !!S.settings.ratedOnly;
+    const n = S.scan.ratedCount || 0;
+    const known = S.scan.ratingKnown !== false;
+    const sub = on
+      ? (n ? `Only the ${fmtNum(n)} photos you rated or protected in the camera will be imported.` : (known ? 'None of these photos are rated or protected. Turn this off to import everything.' : 'This camera doesn\'t share ratings over USB. Put the card in a card reader to import only rated photos.'))
+      : `Imports every new photo.${n ? ` ${fmtNum(n)} of them are rated or protected.` : ''}`;
+    return `<div class="panel"><div class="setting"><span style="font-size:20px;color:#ffa45c" aria-hidden="true">★</span><div class="grow"><div class="title">Only rated or protected photos</div><div class="sub">${esc(sub)}</div></div>
+      <button class="switch ${on ? 'on' : ''}" role="switch" aria-checked="${on}" aria-label="Only rated or protected photos" data-act="toggle" data-arg="ratedOnly" style="background:${on ? '#ff7a1a' : '#3d3127'}"><span></span></button></div></div>`;
+  }
+
   function renderPick() {
     const src = source();
     const shots = S.scan.shots;
@@ -239,6 +250,7 @@
           <button class="btn primary" data-act="save-add">Add</button><button class="btn" data-act="cancel-add">Cancel</button></div>` : ''}
       </div>
 
+      ${ratedRow()}
       ${flickrRow()}
       ${cloudRow()}
       <div class="panel">
@@ -249,9 +261,17 @@
     </div>
     <div class="footer"><span class="note">${missing ? (multi ? `Pick a category for ${missing === evs.length ? 'each event' : missing + ' more event' + (missing === 1 ? '' : 's')}` : 'Pick a category to import') : 'Photos stay on the card. Nothing is deleted.'}</span>
       <button class="btn" data-act="back-to-sources">Cancel</button>
-      <button class="btn big" data-act="start-import" ${missing ? 'disabled' : ''} style="background:${ac};border-color:${ac};color:#0b0d11;font-weight:800;box-shadow:0 6px 20px rgba(${argb},.45)">Import ${fmtNum(shots.length)} photos →</button>
+      <button class="btn big" data-act="start-import" ${missing ? 'disabled' : ''} style="background:${ac};border-color:${ac};color:#0b0d11;font-weight:800;box-shadow:0 6px 20px rgba(${argb},.45)">Import ${fmtNum(S.settings.ratedOnly ? (S.scan.ratedCount || 0) : shots.length)} ${S.settings.ratedOnly ? 'rated ' : ''}photos →</button>
     </div>`;
     if (S.adding) { const i = document.getElementById('new-cat'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
+  }
+
+  function removePanel() {
+    const r = S.result || {};
+    if (r.removable === 'camera') return `<div class="panel" style="flex-direction:row;align-items:center;gap:12px"><span style="color:#3ddc84;font-size:20px" aria-hidden="true">✓</span><div class="grow"><div class="title">You can unplug the camera</div><div class="sub">Everything is copied. Uploads keep going from the folder on this computer.</div></div></div>`;
+    const ej = S.ejected;
+    return `<div class="panel" style="flex-direction:row;align-items:center;gap:12px"><span style="color:#3ddc84;font-size:20px" aria-hidden="true">✓</span><div class="grow"><div class="title">${ej === 'done' ? 'Card ejected. Safe to remove.' : 'Safe to remove the card'}</div><div class="sub">${ej === 'done' ? 'You can pull the card out now.' : ej === 'working' || r.autoEject ? 'Ejecting the card…' : 'Everything is copied. Eject it first so the computer finishes with it.'}${ej && ej !== 'done' && ej !== 'working' ? ' ' + esc(ej) : ''}</div></div>
+      ${ej !== 'done' && !r.autoEject ? `<button class="btn" data-act="eject" ${ej === 'working' ? 'disabled' : ''}>Eject card</button>` : ''}</div>`;
   }
 
   function renderImporting() {
@@ -287,7 +307,9 @@
         <div class="panel grow" style="flex-direction:row;align-items:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffa45c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h6"/></svg><div><div class="title">Stays on card</div><div class="sub">Nothing is deleted</div></div></div>
         ${S.settings.backupOn && S.settings.backupFolder ? `<div class="panel grow" style="flex-direction:row;align-items:center"><div><div class="title">Backup</div><div class="sub">${finished ? esc(r.entry.backup) : 'Copying to ' + esc(S.settings.backupFolder)}</div></div></div>` : ''}
       </div>
+      ${finished && !r.cancelled ? removePanel() : ''}
       ${finished && (r.flickr || S.flickr) ? flickrPanel() : ''}
+      ${finished && S.flickrLinks && S.flickrLinks.length ? `<div class="panel"><div class="row"><div class="grow"><div class="title">Flickr album link${S.flickrLinks.length > 1 ? 's' : ''}${S.flickrCopied ? ' copied' : ''}</div><div class="sub">${S.flickrLinks.map((l) => esc(l.url)).join('<br>')}</div></div><button class="btn" data-act="copy-links">Copy again</button></div></div>` : ''}
       ${finished ? cloudPanels(false) : ''}
       ${finished && r.failedList && r.failedList.length ? `<div class="panel"><div class="title">Files that didn't copy</div><div class="problems">${r.failedList.map((f) => `${esc(f.name)}: ${esc(f.message)}`).join('<br>')}</div></div>` : ''}
     </div>
@@ -304,6 +326,7 @@
       const when = new Date(h.when);
       const folders = (h.folders || []).map((f, i) => `<button class="btn" style="min-height:34px" data-act="open-path" data-arg="${esc(f.path)}">Open ${esc(f.folder)}</button>`).join('')
         + (connected ? `<button class="btn" style="min-height:34px" data-act="flickr-history" data-arg="${esc(h.id)}" ${busy ? 'disabled' : ''}>${FLICKR_DOTS} Upload to Flickr</button>` : '')
+        + (h.flickrLinks && h.flickrLinks.length ? `<button class="btn" style="min-height:34px" data-act="copy-history-links" data-arg="${esc(h.id)}">Copy Flickr link</button>` : '')
         + cloudConnected().map((svc) => `<button class="btn" style="min-height:34px" data-act="cloud-history" data-arg="${svc}|${esc(h.id)}" ${cloudBusy(svc) ? 'disabled' : ''}>${cloudDot(svc)} Upload to ${esc(cloudName(svc))}</button>`).join('');
       const color = h.status === 'Imported' ? '#3ddc84' : '#ffd23f';
       return `<div class="panel hist"><div class="row" style="justify-content:space-between">
@@ -347,6 +370,7 @@
       <div class="panel"><div class="setting"><div class="grow"><div class="title">Save folders to</div><div class="sub">${esc(st.mainFolder || 'Not set')}</div></div><button class="btn" data-act="choose-main">Browse…</button></div></div>
       ${sw('backupOn', 'Backup copy', 'Copy every import to a second drive too.', `<div class="setting"><div class="grow sub">Backup folder: <b style="color:var(--text)">${esc(st.backupFolder || 'Not chosen yet')}</b></div><button class="btn" data-act="choose-backup">Browse…</button></div>`)}
       ${sw('splitOn', 'Split a card into events', 'Starts a new event at long breaks in your shooting. You can always split by hand too.', `<div class="row"><span class="sub">New event after a gap of</span><div class="seg">${[1, 2, 3, 6].map((h) => `<button class="${st.gapHours === h ? 'on' : ''}" data-act="gap" data-arg="${h}">${h} hr</button>`).join('')}</div></div>`)}
+      ${sw('renameOn', 'Rename photos', `Names each photo after its folder, numbered in shooting order. Example: <b style="color:var(--text)">${esc(preview.replace(/\s+/g, '_'))}_0001.JPG</b>. A RAW and its JPEG get the same number.`)}
       ${sw('rawSplit', 'RAW and JPEG subfolders', 'Inside each event folder, RAW files go in RAW and JPEGs go in JPEG.')}
       <div class="panel"><div class="title">File types to import</div><div class="seg">${[['both', 'RAW + JPEG'], ['raw', 'RAW only'], ['jpeg', 'JPEG only']].map(([k, l]) => `<button class="${st.fileTypes === k ? 'on' : ''}" data-act="filetypes" data-arg="${k}">${l}</button>`).join('')}</div><div class="sub">Videos are always included.</div></div>
       <div class="panel"><div class="title">Folder date</div><div class="sub">The day the photos were taken. Example: <b style="color:var(--text)">${esc(preview)}</b></div>
@@ -357,6 +381,7 @@
       ${sw('soundOn', 'Sound when done', 'Plays once after all photos finish importing.', `<div class="setting"><div class="grow sub">Sound: <b style="color:var(--text)">${esc(st.soundName || 'Default chime')}</b></div><button class="btn" data-act="test-sound">Test</button><button class="btn" data-act="choose-sound">Browse…</button><button class="btn" data-act="default-sound">Use default</button></div>`)}
       ${sw('popupOn', 'Pop-up when done', 'Shows a notification when an import finishes.')}
       ${sw('openFolderWhenDone', 'Open the folder when done', 'Opens the new event folder in File Explorer.')}
+      ${sw('ejectWhenDone', 'Eject the card when done', 'After a card-reader import, ejects the card so it\'s safe to pull out. Otherwise there\'s an Eject button when it finishes.')}
       ${sw('startWithWindows', 'Start with the computer', 'Runs quietly in the background so it opens as soon as you plug in the camera.')}
       ${sw('keepInTray', 'Keep running when closed', 'Closing the window leaves CapturePace in the tray, watching for your camera.')}
       ${updateSettings()}
@@ -472,6 +497,12 @@
       ${!p.finished ? '<div class="sub">You can unplug the camera. Uploading uses the copies on your computer.</div>' : ''}</div>`;
   }
 
+  function miniSwitch(key, title, sub) {
+    const on = S.settings[key] !== false;
+    return `<div class="setting"><div class="grow"><div class="title" style="font-size:14px">${esc(title)}</div><div class="sub">${esc(sub)}</div></div>
+      <button class="switch ${on ? 'on' : ''}" role="switch" aria-checked="${on}" aria-label="${esc(title)}" data-act="toggle-default-on" data-arg="${key}" style="background:${on ? '#ff7a1a' : '#3d3127'}"><span></span></button></div>`;
+  }
+
   function flickrSettings() {
     const f = S.settings.flickr || {};
     if (f.connected) {
@@ -479,7 +510,11 @@
         <button class="btn" data-act="flickr-disconnect">Disconnect</button></div>
         <div class="setting"><div class="grow"><div class="title" style="font-size:14px">Send to Flickr after import</div><div class="sub">JPEGs only, full size, oldest first. Albums are named like the folder; past 999 photos it starts "… 2".</div></div>
         <button class="switch ${S.settings.flickrOn ? 'on' : ''}" role="switch" aria-checked="${!!S.settings.flickrOn}" aria-label="Send to Flickr after import" data-act="toggle" data-arg="flickrOn" style="background:${S.settings.flickrOn ? '#ff6b9a' : '#3d3127'}"><span></span></button></div>
-        <div class="row"><span class="sub">Who can see new uploads</span><div class="seg">${PRIVACY.map(([k, l]) => `<button class="${S.settings.flickrPrivacy === k ? 'on' : ''}" data-act="flickr-privacy" data-arg="${k}">${l}</button>`).join('')}</div></div></div>`;
+        <div class="row"><span class="sub">Who can see new uploads</span><div class="seg">${PRIVACY.map(([k, l]) => `<button class="${S.settings.flickrPrivacy === k ? 'on' : ''}" data-act="flickr-privacy" data-arg="${k}">${l}</button>`).join('')}</div></div>
+        ${miniSwitch('copyFlickrLink', 'Copy the album link when done', 'Ready to paste into a text, email or post.')}
+        ${miniSwitch('flickrTagsOn', 'Add tags', 'Tags each photo with its category and year, like "Basketball 2026".')}
+        <div class="title" style="font-size:14px">Album descriptions</div><div class="sub">Written once per category and added to every new album for it. Leave blank for none.</div>
+        ${(S.settings.categories || []).map((c) => `<div class="row"><span style="min-width:140px;font-weight:600">${esc(c)}</span><input class="text plain" style="flex:1" placeholder="e.g. Photos by Mr B" value="${esc((S.settings.flickrDescriptions || {})[c] || '')}" data-change="flickr-desc" data-arg="${esc(c)}" aria-label="Album description for ${esc(c)}"></div>`).join('')}</div>`;
     }
     const waiting = S.flickrStep === 'code';
     return `<div class="panel"><div class="setting">${FLICKR_DOTS}<div class="grow"><div class="title">Flickr</div>
@@ -520,10 +555,10 @@
     const evs = events();
     S.importEvents = evs.map((e) => ({ category: e.category, folder: e.folder }));
     S.progress = { done: 0, total: 1, perEvent: evs.map(() => 0), perEventTotal: evs.map(() => 1) };
-    S.view = 'importing'; S.result = null; S.flickr = null; S.cloud = {};
+    S.view = 'importing'; S.result = null; S.flickr = null; S.cloud = {}; S.flickrLinks = null; S.flickrCopied = false; S.ejected = '';
     render();
     try {
-      const result = await api.startImport({ sourceId: S.sourceId, events: evs.map((e) => ({ start: e.start, end: e.end, category: e.category })) });
+      const result = await api.startImport({ sourceId: S.sourceId, ratedOnly: !!S.settings.ratedOnly, events: evs.map((e) => ({ start: e.start, end: e.end, category: e.category })) });
       S.result = Object.assign({}, result, { failed: result.failed.length });
       S.importEvents = result.entry.folders.map((f) => ({ category: f.category, folder: f.folder, path: f.path }));
       S.view = 'done';
@@ -586,6 +621,7 @@
     'open-path': (p) => api.openPath(p),
     'after-import': () => { if (S.sources.some((s) => s.id === S.sourceId)) openSource(S.sourceId); else { S.view = 'waiting'; render(); } },
     'toggle': (key) => save({ [key]: !S.settings[key] }),
+    'toggle-default-on': (key) => save({ [key]: S.settings[key] === false }),
     'gap': (h) => save({ gapHours: Number(h) }),
     'filetypes': (k) => save({ fileTypes: k }),
     'datefmt': (k) => save(k === 'custom' ? { useCustomPattern: true } : { useCustomPattern: false, datePattern: k }),
@@ -611,6 +647,23 @@
     'goto-settings': () => { S.screen = 'settings'; render(); },
     'flickr-keypage': () => api.openExternal('https://www.flickr.com/services/apps/create/apply/'),
     'flickr-privacy': (k) => save({ flickrPrivacy: k }),
+    'eject': async () => {
+      S.ejected = 'working'; render();
+      try { await api.ejectSource(); S.ejected = 'done'; toast('Card ejected', 'Safe to remove the card.'); }
+      catch (e) { S.ejected = cleanError(e); }
+      render();
+    },
+    'copy-links': async () => {
+      const links = S.flickrLinks || [];
+      await api.copyText(links.map((l) => (links.length > 1 ? `${l.title}: ${l.url}` : l.url)).join('\n'));
+      toast('Link copied', 'Paste it in a text, email or post.');
+    },
+    'copy-history-links': async (id) => {
+      const h = S.history.find((x) => x.id === id);
+      const links = (h && h.flickrLinks) || [];
+      await api.copyText(links.map((l) => (links.length > 1 ? `${l.title}: ${l.url}` : l.url)).join('\n'));
+      toast('Link copied', 'Paste it in a text, email or post.');
+    },
     'update-check': async () => { S.update = await api.updateCheck(); render(); },
     'update-install': () => api.updateInstall(),
     'update-download': () => api.updateDownload(),
@@ -696,6 +749,12 @@
     if (kind === 'flickr-key') { S.flickrKey = el.value.trim(); return; }
     if (kind === 'flickr-secret') { S.flickrSecret = el.value.trim(); return; }
     if (kind === 'flickr-code') { S.flickrCode = el.value.trim(); return; }
+    if (kind === 'flickr-desc') {
+      S.settings.flickrDescriptions = Object.assign({}, S.settings.flickrDescriptions, { [el.dataset.arg]: el.value });
+      clearTimeout(changeTimer);
+      changeTimer = setTimeout(() => api.setSettings({ flickrDescriptions: S.settings.flickrDescriptions }), 500);
+      return;
+    }
     if (kind === 'cloud-key') { form(el.dataset.arg).key = el.value.trim(); return; }
     if (kind === 'cloud-secret') { form(el.dataset.arg).secret = el.value.trim(); return; }
     if (kind === 'cloud-code') { form(el.dataset.arg).code = el.value.trim(); return; }
@@ -755,6 +814,17 @@
   api.on('flickr-progress', (p) => {
     S.flickr = p;
     if (((S.view === 'done' || S.view === 'waiting') && S.screen === 'import') || S.screen === 'history') render();
+  });
+  api.on('ejected', (p) => {
+    S.ejected = p.ok ? 'done' : (p.message || 'Could not eject the card.');
+    if (S.result) S.result.autoEject = false;
+    toast(p.ok ? 'Card ejected' : 'Card not ejected', p.ok ? 'Safe to remove the card.' : S.ejected, p.ok);
+    render();
+  });
+  api.on('flickr-links', (p) => {
+    S.flickrLinks = p.links; S.flickrCopied = p.copied;
+    if (p.copied) toast('Flickr album link copied', 'Paste it in a text, email or post.');
+    if (S.view === 'done' && S.screen === 'import') render();
   });
   api.on('update-state', (u) => {
     S.update = u;

@@ -120,6 +120,25 @@ function thumbnail(file) {
   }
 }
 
+// In-camera star rating, from the XMP block cameras like the Z8 write (xmp:Rating).
+// Returns 0 when there is none; -1 (rejected) counts as not rated.
+function ratingFromBuffer(buf) {
+  const text = Buffer.isBuffer(buf) ? buf.toString('latin1') : String(buf || '');
+  const m = /xmp:Rating\s*(?:=\s*["']|>)\s*(-?\d)/.exec(text);
+  const r = m ? Number(m[1]) : 0;
+  return r > 0 ? r : 0;
+}
+
+// Date taken and rating, reading the start of the file once.
+function captureInfo(file) {
+  try {
+    const buf = readHead(file);
+    return { date: dateFromBuffer(buf), rating: ratingFromBuffer(buf) };
+  } catch (e) {
+    return { date: null, rating: 0 };
+  }
+}
+
 function captureDate(file) {
   try {
     return dateFromBuffer(readHead(file));
@@ -128,4 +147,4 @@ function captureDate(file) {
   }
 }
 
-module.exports = { captureDate, dateFromBuffer, parseDate, thumbnail, thumbnailFromBuffer };
+module.exports = { captureInfo, ratingFromBuffer, captureDate, dateFromBuffer, parseDate, thumbnail, thumbnailFromBuffer };
