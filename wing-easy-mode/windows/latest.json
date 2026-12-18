@@ -1,9 +1,9 @@
 {
-  "version": "0.2.6",
-  "publishedAt": "2026-12-18T13:20:46Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/wing-easy-mode/windows/WING-Easy-Mode-Setup-0.2.6.exe",
-  "sha256": "c1df731bb12f93a44075eb1491cf7b0dd524930e34e29e5a93973380de759426",
-  "size": 79494618,
+  "version": "0.2.7",
+  "publishedAt": "2026-12-18T13:30:29Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/wing-easy-mode/windows/WING-Easy-Mode-Setup-0.2.7.exe",
+  "sha256": "47eb3ccad6f8a1b86348359dcbe44cd785e4ba45d5c80ec31b5ed7ba53e70886",
+  "size": 79495166,
   "test": true,
-  "notes": "Checks for updates every 30 minutes. The first version delivered by the self-updater."
+  "notes": "Fixes Install doing nothing on the booth computer, and adds an update log in Admin -> Updates."
 }
