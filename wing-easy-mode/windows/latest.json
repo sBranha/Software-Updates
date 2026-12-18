@@ -1,9 +1,9 @@
 {
-  "version": "0.2.2",
-  "publishedAt": "2026-12-18T13:04:03Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/wing-easy-mode/windows/WING-Easy-Mode-Setup-0.2.2.exe",
-  "sha256": "b636976457c0e96954dad488ebfe33c731a1b35959302ef02b24075cad8f0381",
-  "size": 79493980,
+  "version": "0.2.5",
+  "publishedAt": "2026-12-18T13:12:16Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/wing-easy-mode/windows/WING-Easy-Mode-Setup-0.2.5.exe",
+  "sha256": "463d38736227bfa7910f2cbea32d7622c70818c84e29c4e88980274f6b6c169c",
+  "size": 79494687,
   "test": true,
-  "notes": "Test build: updates now come from the Software-Updates channel, like the other apps. No key needed."
+  "notes": "Fixes the updater crash from 0.2.2. A bar now pops up at the top when an update is ready: click Install and it does the rest."
 }
