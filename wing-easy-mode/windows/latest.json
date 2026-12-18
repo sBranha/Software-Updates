@@ -1,9 +1,9 @@
 {
-  "version": "0.2.5",
-  "publishedAt": "2026-12-18T13:12:16Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/wing-easy-mode/windows/WING-Easy-Mode-Setup-0.2.5.exe",
-  "sha256": "463d38736227bfa7910f2cbea32d7622c70818c84e29c4e88980274f6b6c169c",
-  "size": 79494687,
+  "version": "0.2.6",
+  "publishedAt": "2026-12-18T13:20:46Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/wing-easy-mode/windows/WING-Easy-Mode-Setup-0.2.6.exe",
+  "sha256": "c1df731bb12f93a44075eb1491cf7b0dd524930e34e29e5a93973380de759426",
+  "size": 79494618,
   "test": true,
-  "notes": "Fixes the updater crash from 0.2.2. A bar now pops up at the top when an update is ready: click Install and it does the rest."
+  "notes": "Checks for updates every 30 minutes. The first version delivered by the self-updater."
 }
