@@ -7,3 +7,7 @@ Website source code and website updates are not stored here. Those stay on the w
 ## David Daily Companion
 
 Windows updates use `david/windows/latest.json` and the matching Windows Setup.exe package.
+
+## WING Easy Mode
+
+Windows updates use `wing-easy-mode/windows/latest.json` and the matching `WING-Easy-Mode-Setup-<version>.exe`. The app checks the sha256 before installing. Source code stays in the private WING-Easy-Mode repo.

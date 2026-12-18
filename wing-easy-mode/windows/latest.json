@@ -1,0 +1,9 @@
+{
+  "version": "0.2.2",
+  "publishedAt": "2026-12-18T13:04:03Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/wing-easy-mode/windows/WING-Easy-Mode-Setup-0.2.2.exe",
+  "sha256": "b636976457c0e96954dad488ebfe33c731a1b35959302ef02b24075cad8f0381",
+  "size": 79493980,
+  "test": true,
+  "notes": "Test build: updates now come from the Software-Updates channel, like the other apps. No key needed."
+}
