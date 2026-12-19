@@ -1,9 +1,9 @@
 {
-  "version": "0.2.8",
-  "publishedAt": "2026-12-19T05:41:23Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/hog-remote/android/Hog-Remote-Android-0.2.8.apk",
-  "sha256": "0117f5b86df9851defd4775d3775681177f218a823fdd44a510724ac69f26322",
-  "size": 1229302,
+  "version": "0.2.9",
+  "publishedAt": "2026-12-19T05:50:08Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/hog-remote/android/Hog-Remote-Android-0.2.9.apk",
+  "sha256": "7349409e59f87cccb11542f7066910c252883df7f047ddd87432bfa4fd896e1b",
+  "size": 1229618,
   "test": false,
-  "notes": "New: live colour wheel on the Fixtures screen. Drag on the wheel and the selected lights change colour live."
+  "notes": "Vivid-R and StormChaser are removed from the Fixtures list. Includes the live colour wheel."
 }

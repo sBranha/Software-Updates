@@ -1,9 +1,9 @@
 {
-  "version": "0.2.8",
-  "publishedAt": "2026-12-19T05:41:23Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/hog-remote/windows/Hog-Remote-Setup-0.2.8.exe",
-  "sha256": "d280e4d8ed84e0c459752a841c461029c5170d3d113775445224db68f7b4fdbb",
-  "size": 79581544,
+  "version": "0.2.9",
+  "publishedAt": "2026-12-19T05:50:08Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/hog-remote/windows/Hog-Remote-Setup-0.2.9.exe",
+  "sha256": "f7f1659293e9b555a924e63fa6526f203081f1abddb9eb1f28c6a18b15ca6a99",
+  "size": 79581920,
   "test": false,
-  "notes": "New: live colour wheel on the Fixtures screen. Drag on the wheel and the selected lights change colour live."
+  "notes": "Vivid-R and StormChaser are removed from the Fixtures list. Includes the live colour wheel."
 }
