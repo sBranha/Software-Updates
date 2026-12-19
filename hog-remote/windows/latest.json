@@ -1,9 +1,9 @@
 {
-  "version": "0.3.0",
-  "publishedAt": "2026-12-19T06:06:46Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/hog-remote/windows/Hog-Remote-Setup-0.3.0.exe",
-  "sha256": "609eb9e3152f3136643bd2121aa557fbbb9d7339b595d8d0941828f52c6fa9f1",
-  "size": 79584039,
+  "version": "0.3.1",
+  "publishedAt": "2026-12-19T07:04:35Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/hog-remote/windows/Hog-Remote-Setup-0.3.1.exe",
+  "sha256": "8481b70c54cee05977e9afd0ea74da7b2594faae86d28fc4936b9cbe3249d629",
+  "size": 79586255,
   "test": false,
-  "notes": "New: Admin -> Lights -> Load the Hog's patch file. The Lights list then shows only the lights patched in a universe."
+  "notes": "Load the Lights list straight from a Hog show backup (.hog4show): only patched lights are listed."
 }

@@ -1,9 +1,9 @@
 {
-  "version": "0.3.0",
-  "publishedAt": "2026-12-19T06:06:46Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/hog-remote/android/Hog-Remote-Android-0.3.0.apk",
-  "sha256": "402a52f57db74cac33f082a5c53ef6374acf9b3b7e749a41301b4f942e163b7b",
-  "size": 1232098,
+  "version": "0.3.1",
+  "publishedAt": "2026-12-19T07:04:35Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/hog-remote/android/Hog-Remote-Android-0.3.1.apk",
+  "sha256": "386d212030ca17a18e9e058d808d3bbfaae3281c139e6979f705027202bfe29d",
+  "size": 1234686,
   "test": false,
-  "notes": "New: Admin -> Lights -> Load the Hog's patch file. The Lights list then shows only the lights patched in a universe."
+  "notes": "Load the Lights list straight from a Hog show backup (.hog4show): only patched lights are listed."
 }
