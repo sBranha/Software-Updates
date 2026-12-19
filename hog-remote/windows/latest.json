@@ -1,0 +1,9 @@
+{
+  "version": "0.2.7",
+  "publishedAt": "2026-12-19T05:29:30Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/hog-remote/windows/Hog-Remote-Setup-0.2.7.exe",
+  "sha256": "2bc664efd1eeb22cd459edf17130a1b42d2e36336189b869122f3120c915e5a4",
+  "size": 79579702,
+  "test": false,
+  "notes": "Updates now come from this public update page, so no GitHub key is needed. Also: the fixture library list keeps itself up to date."
+}
