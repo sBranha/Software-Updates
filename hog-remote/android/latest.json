@@ -1,9 +1,9 @@
 {
-  "version": "0.2.7",
-  "publishedAt": "2026-12-19T05:29:30Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/hog-remote/android/Hog-Remote-Android-0.2.7.apk",
-  "sha256": "b1a0cf71b91fbbf522e2adee7eaf7e7edeabe0b529e4a6bbe2cab2bb21a6b521",
-  "size": 1227006,
+  "version": "0.2.8",
+  "publishedAt": "2026-12-19T05:41:23Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/hog-remote/android/Hog-Remote-Android-0.2.8.apk",
+  "sha256": "0117f5b86df9851defd4775d3775681177f218a823fdd44a510724ac69f26322",
+  "size": 1229302,
   "test": false,
-  "notes": "Updates now come from this public update page, so no GitHub key is needed. Also: the fixture library list keeps itself up to date."
+  "notes": "New: live colour wheel on the Fixtures screen. Drag on the wheel and the selected lights change colour live."
 }
