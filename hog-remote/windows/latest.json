@@ -1,9 +1,9 @@
 {
-  "version": "0.2.9",
-  "publishedAt": "2026-12-19T05:50:08Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/hog-remote/windows/Hog-Remote-Setup-0.2.9.exe",
-  "sha256": "f7f1659293e9b555a924e63fa6526f203081f1abddb9eb1f28c6a18b15ca6a99",
-  "size": 79581920,
+  "version": "0.3.0",
+  "publishedAt": "2026-12-19T06:06:46Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/hog-remote/windows/Hog-Remote-Setup-0.3.0.exe",
+  "sha256": "609eb9e3152f3136643bd2121aa557fbbb9d7339b595d8d0941828f52c6fa9f1",
+  "size": 79584039,
   "test": false,
-  "notes": "Vivid-R and StormChaser are removed from the Fixtures list. Includes the live colour wheel."
+  "notes": "New: Admin -> Lights -> Load the Hog's patch file. The Lights list then shows only the lights patched in a universe."
 }

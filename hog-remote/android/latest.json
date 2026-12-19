@@ -1,9 +1,9 @@
 {
-  "version": "0.2.9",
-  "publishedAt": "2026-12-19T05:50:08Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/hog-remote/android/Hog-Remote-Android-0.2.9.apk",
-  "sha256": "7349409e59f87cccb11542f7066910c252883df7f047ddd87432bfa4fd896e1b",
-  "size": 1229618,
+  "version": "0.3.0",
+  "publishedAt": "2026-12-19T06:06:46Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/hog-remote/android/Hog-Remote-Android-0.3.0.apk",
+  "sha256": "402a52f57db74cac33f082a5c53ef6374acf9b3b7e749a41301b4f942e163b7b",
+  "size": 1232098,
   "test": false,
-  "notes": "Vivid-R and StormChaser are removed from the Fixtures list. Includes the live colour wheel."
+  "notes": "New: Admin -> Lights -> Load the Hog's patch file. The Lights list then shows only the lights patched in a universe."
 }
