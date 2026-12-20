@@ -81,6 +81,13 @@ public class NewsWireMediaServiceTest {
         assertNotNull(service.onGetRoot(service.getPackageName(),Process.myUid(),null));
         MediaResultCapture<List<MediaBrowserCompat.MediaItem>> result=new MediaResultCapture<>();
         service.onLoadChildren(CarBriefingText.ROOT,result);
+        // Android Auto tabs: the root holds only one browsable "News" folder.
+        assertEquals(1,result.value.size());
+        assertEquals(CarBriefingText.NEWS,result.value.get(0).getMediaId());
+        assertTrue(result.value.get(0).isBrowsable());
+        assertFalse(result.value.get(0).isPlayable());
+        result=new MediaResultCapture<>();
+        service.onLoadChildren(CarBriefingText.NEWS,result);
         assertEquals(2,result.value.size());
         assertEquals(CarBriefingText.LOCAL,result.value.get(0).getMediaId());
         assertEquals("Play My News",result.value.get(0).getDescription().getTitle());

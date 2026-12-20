@@ -64,7 +64,7 @@ public class NewsWireMediaService extends MediaBrowserServiceCompat {
     private boolean noisyRegistered;
     private final BroadcastReceiver noisy=new BroadcastReceiver(){
         @Override public void onReceive(Context context,Intent intent){
-            if(AudioManager.ACTION_AUDIO_BECOMING_NOISY.equals(intent.getAction())&&foreground)
+            if(AudioManager.ACTION_AUDIO_BECOMING_NOISY.equals(intent.getAction())&&briefingActive())
                 pauseForDisconnect();
         }
     };
@@ -132,10 +132,23 @@ public class NewsWireMediaService extends MediaBrowserServiceCompat {
         if(!CarMediaCaller.allowed(this,name,uid))return null;
         Bundle extras=new Bundle();
         extras.putBoolean("android.media.browse.SEARCH_SUPPORTED",true);
+        // Show the two briefings as a list of large, tappable rows.
+        extras.putInt("android.media.browse.CONTENT_STYLE_PLAYABLE_HINT",1);
+        extras.putInt("android.media.browse.CONTENT_STYLE_BROWSABLE_HINT",1);
         return new BrowserRoot(CarBriefingText.ROOT,extras);
     }
     @Override public void onLoadChildren(String parent,Result<List<MediaBrowserCompat.MediaItem>> result) {
-        if(!CarBriefingText.ROOT.equals(parent)){result.sendResult(Collections.emptyList());return;}
+        if(CarBriefingText.ROOT.equals(parent)){
+            // Android Auto shows root children as tabs and only accepts browsable ones there;
+            // playable items directly under the root can be dropped, leaving nothing to tap.
+            MediaDescriptionCompat.Builder folder=new MediaDescriptionCompat.Builder()
+                .setMediaId(CarBriefingText.NEWS).setTitle("News").setSubtitle("Spoken local and national briefings");
+            if(artwork!=null)folder.setIconBitmap(artwork);
+            result.sendResult(Collections.singletonList(new MediaBrowserCompat.MediaItem(folder.build(),
+                MediaBrowserCompat.MediaItem.FLAG_BROWSABLE)));
+            return;
+        }
+        if(!CarBriefingText.NEWS.equals(parent)){result.sendResult(Collections.emptyList());return;}
         List<MediaBrowserCompat.MediaItem> items=new ArrayList<>();
         items.add(item(CarBriefingText.LOCAL,"Local news, NWS weather and alerts"));
         items.add(item(CarBriefingText.NATIONAL,"Source-attributed national headlines"));
@@ -167,8 +180,12 @@ public class NewsWireMediaService extends MediaBrowserServiceCompat {
     }
     @Override public boolean onUnbind(Intent intent) {
         // With the last browser gone, don't move car speech onto the phone speaker.
-        if(foreground)pauseForDisconnect();
+        if(briefingActive())pauseForDisconnect();
         return super.onUnbind(intent);
+    }
+    /** True while a briefing is loading, playing or about to play, foreground or not. */
+    private boolean briefingActive(){
+        return foreground||playback.wantsPlay()||playback.phase()==CarPlaybackState.Phase.PLAYING;
     }
     private void pauseForDisconnect(){
         pauseByUser();publish(PlaybackStateCompat.STATE_PAUSED,"Audio connection ended · tap Play to continue");
@@ -439,12 +456,19 @@ public class NewsWireMediaService extends MediaBrowserServiceCompat {
                 .setMediaSession(session.getSessionToken()).setShowActionsInCompactView(0,1)).build();
     }
     private boolean enterForeground() {
+        if(foreground)return true;
         try {
             startForegroundService(new Intent(this,NewsWireMediaService.class).setAction(KEEP).putExtra("control",controlToken));
             if(Build.VERSION.SDK_INT>=29)startForeground(NOTIFICATION_ID,notification(),ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
             else startForeground(NOTIFICATION_ID,notification());
             foreground=true;return true;
-        }catch(RuntimeException blocked){fail("Android could not start playback. Open NewsWire on the phone, then try Play again.");return false;}
+        }catch(RuntimeException blocked){
+            // Android 12+ can refuse a foreground start when the phone app is in the
+            // background. Android Auto is still bound to this service, which keeps the
+            // process alive, so play anyway instead of failing the briefing outright.
+            android.util.Log.w("NewsWireAudio","Foreground start refused; continuing while the car is connected",blocked);
+            return true;
+        }
     }
     private void leaveForeground(){foreground=false;stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();}
     private void clearOldAudio() {

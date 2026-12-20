@@ -7,7 +7,7 @@ import java.util.Locale;
 
 /** Bounded, attributed speech. An unavailable feed is never an all-clear. */
 final class CarBriefingText {
-    static final String ROOT="newswire_audio",LOCAL="local_briefing",NATIONAL="national_briefing";
+    static final String ROOT="newswire_audio",NEWS="newswire_news",LOCAL="local_briefing",NATIONAL="national_briefing";
     static final int MAX_CHARS=3600;
     static final class Story {
         final String title,source;

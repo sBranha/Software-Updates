@@ -1,4 +1,4 @@
-# NewsWire 0.7.17 — Android Auto spoken news
+# NewsWire 0.7.18 — Android Auto spoken news and Storm Ahead
 
 Application ID: `com.newswire.live`. Version code: **52**. Target SDK: 36.
 

@@ -489,6 +489,32 @@ public final class NewsWaveCarService extends CarAppService {
             });
             refreshSafety();
         }
+        private String driveAlertNote;
+        /** Same opt-in as the phone switch, reachable from the car while parked or driving. */
+        private void toggleStormAhead(){
+            Context context=getCarContext();
+            android.content.SharedPreferences prefs=context.getSharedPreferences(DriveWarningService.PREF,Context.MODE_PRIVATE);
+            if(DriveWarningService.isRunning()){
+                prefs.edit().putBoolean("enabled",false).apply();
+                try{context.startService(new Intent(context,DriveWarningService.class).setAction(DriveWarningService.ACTION_STOP));}
+                catch(Exception ignored){}
+                driveAlertNote=null;invalidate();return;
+            }
+            if(context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED){
+                driveAlertNote="Allow precise location for NewsWire on the phone first";invalidate();return;
+            }
+            prefs.edit().putBoolean("enabled",true).apply();
+            try{
+                context.startForegroundService(new Intent(context,DriveWarningService.class));
+                driveAlertNote="Starting · listening for NWS warnings ahead";
+            }catch(Exception blocked){
+                prefs.edit().putBoolean("enabled",false).apply();
+                Log.w(LOG,"Storm Ahead could not start from the car",blocked);
+                driveAlertNote="Phone blocked the start · turn on Drive Alerts in NewsWire on the phone";
+            }
+            invalidate();
+            ui.postDelayed(()->{if(!disposed){driveAlertNote=null;invalidate();}},4000);
+        }
         private Location currentGps(){
             Location loc=radar.lastFix;
             if(loc==null||!loc.hasAccuracy()||loc.getAccuracy()>250||
@@ -546,8 +572,13 @@ public final class NewsWaveCarService extends CarAppService {
             items.addItem(new Row.Builder().setTitle("Refresh NWS status")
                 .addText("Check official alerts for current location")
                 .setOnClickListener(this::refreshSafety).build());
-            items.addItem(new Row.Builder().setTitle("Storm Ahead is opt-in")
-                .addText("Enable driving alerts on phone; no route or arrival forecast").build());
+            boolean stormAhead=DriveWarningService.isRunning();
+            items.addItem(new Row.Builder()
+                .setTitle(stormAhead?"Storm Ahead alerts: ON":"Storm Ahead alerts: OFF")
+                .addText(driveAlertNote!=null?driveAlertNote:stormAhead?
+                    "Spoken NWS warnings ahead, left or right · tap to turn off":
+                    "Tap to hear NWS warnings ahead of you, left or right")
+                .setOnClickListener(this::toggleStormAhead).build());
             return new ListTemplate.Builder().setSingleList(items.build())
                 .setHeader(new Header.Builder().setTitle("Safety dashboard")
                     .setStartHeaderAction(Action.BACK).build()).build();

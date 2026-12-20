@@ -252,6 +252,81 @@ public final class DriveWarningService extends Service implements LocationListen
             return result;
         }finally{if(connection!=null)connection.disconnect();}
     }
+    private static final String[] SEVERE_EVENTS={"Tornado%20Warning","Severe%20Thunderstorm%20Warning","Flash%20Flood%20Warning"};
+    /**
+     * Every active severe warning in the US with its polygon and NWS storm position.
+     * One request per event type (single-value filter). If any request fails the
+     * whole result is discarded so a partial list is never treated as complete.
+     */
+    private java.util.List<StormAhead.Warning> severeWarningShapes() throws Exception{
+        java.util.List<StormAhead.Warning> all=new java.util.ArrayList<>();
+        for(String event:SEVERE_EVENTS){
+            if(!active)throw new IllegalStateException("Drive Alerts stopped");
+            all.addAll(severeWarningShapes(event));
+        }
+        return all;
+    }
+    private java.util.List<StormAhead.Warning> severeWarningShapes(String eventQuery) throws Exception{
+        HttpURLConnection connection=null;
+        try{
+            connection=(HttpURLConnection)new URL("https://api.weather.gov/alerts/active?status=actual&event="+eventQuery)
+                .openConnection();
+            connection.setConnectTimeout(RefreshBudget.timeout(8000));connection.setReadTimeout(RefreshBudget.timeout(15000));
+            connection.setRequestProperty("Accept","application/geo+json");
+            connection.setRequestProperty("User-Agent",
+                "NewsWire Drive Alerts/0.7.18 (https://github.com/sBranha/Software-Updates)");
+            if(connection.getResponseCode()!=200)
+                throw new IllegalStateException("NWS HTTP "+connection.getResponseCode());
+            ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+            try(InputStream input=connection.getInputStream()){
+                byte[] block=new byte[16384];int n;
+                while((n=input.read(block))!=-1){
+                    // Large outbreak days can be several megabytes; still bound memory.
+                    if(bytes.size()+n>8*1024*1024)throw new IllegalStateException("NWS warning list too large");
+                    bytes.write(block,0,n);
+                }
+            }
+            JSONArray features=new JSONObject(bytes.toString("UTF-8")).optJSONArray("features");
+            if(features==null)throw new IllegalStateException("NWS features missing");
+            java.util.List<StormAhead.Warning> result=new java.util.ArrayList<>();
+            for(int i=0;i<features.length();i++){
+                JSONObject item=features.optJSONObject(i);
+                JSONObject props=item==null?null:item.optJSONObject("properties");
+                if(props==null)continue;
+                String event=props.optString("event","");
+                if(StormAhead.urgency(event)>2)continue; // ignore anything the filter let through
+                if("Cancel".equalsIgnoreCase(props.optString("messageType","")))continue;
+                if(!"Actual".equalsIgnoreCase(props.optString("status","Actual")))continue;
+                String id=item.optString("id",props.optString("id",""));
+                if(id.isEmpty())continue;
+                StormAhead.Warning warning=new StormAhead.Warning(event+"|"+id,event);
+                JSONObject geometry=item.optJSONObject("geometry");
+                if(geometry!=null){
+                    JSONArray coordinates=geometry.optJSONArray("coordinates");
+                    if("Polygon".equals(geometry.optString("type")))addPolygon(warning,coordinates);
+                    else if("MultiPolygon".equals(geometry.optString("type"))&&coordinates!=null)
+                        for(int p=0;p<coordinates.length();p++)addPolygon(warning,coordinates.optJSONArray(p));
+                }
+                JSONObject parameters=props.optJSONObject("parameters");
+                JSONArray motion=parameters==null?null:parameters.optJSONArray("eventMotionDescription");
+                if(motion!=null&&motion.length()>0)StormAhead.parseMotion(warning,motion.optString(0,null));
+                if(!warning.rings.isEmpty()||warning.hasStorm)result.add(warning);
+            }
+            return result;
+        }finally{if(connection!=null)connection.disconnect();}
+    }
+    private static void addPolygon(StormAhead.Warning warning,JSONArray polygon){
+        if(polygon==null||polygon.length()==0)return;
+        JSONArray outer=polygon.optJSONArray(0); // outer ring; warning polygons have no holes
+        if(outer==null||outer.length()<3)return;
+        double[][] ring=new double[outer.length()][];
+        for(int i=0;i<outer.length();i++){
+            JSONArray point=outer.optJSONArray(i);
+            if(point==null||point.length()<2)return;
+            ring[i]=new double[]{point.optDouble(0),point.optDouble(1)};
+        }
+        warning.rings.add(ring);
+    }
     private static String mostUrgent(Set<String> alerts){
         for(String kind:new String[]{"Tornado Warning","Flash Flood Warning",
                                      "Severe Thunderstorm Warning"}){
@@ -284,6 +359,25 @@ public final class DriveWarningService extends Service implements LocationListen
         // Straight-line heading is not a navigation route or storm-motion forecast.
         if(fix.hasBearing()&&fix.hasSpeed()&&fix.getSpeed()>=5f
             &&fix.getAccuracy()<=100f){
+            // Preferred: one request for every active severe warning with its polygon
+            // and NWS storm position, then fine-grained local geometry (every quarter
+            // mile out to ten miles, up to two miles either side).
+            java.util.List<StormAhead.Warning> regional=null;
+            try{regional=severeWarningShapes();}
+            catch(Exception unavailable){Log.w(TAG,"Regional NWS warning shapes unavailable; using point samples",unavailable);}
+            if(!active)return;
+            if(regional!=null){
+                StormAhead.Hit hit=StormAhead.assess(regional,fix.getLatitude(),fix.getLongitude(),
+                    fix.getBearing(),System.currentTimeMillis());
+                if(hit!=null){
+                    emit("AHEAD|"+hit.bucket(),hit.warning.key,hit.title(),hit.description(),hit.spoken());
+                    return;
+                }
+                if(active)main.post(()->setMonitoringStatus(
+                    "Monitoring NWS · nothing found ahead at last check; alerts can change"));
+                return;
+            }
+            // Fallback when the regional request fails: coarse point samples.
             for(double meters:new double[]{1609,4828,9656}){
                 Location point=projected(fix,meters);
                 Set<String> future=severeWarnings(point);
