@@ -1,5 +1,5 @@
 name: Sign NewsWire v0.7.18 for Google Play (manual)
-# Runs only when a newswire-android-v0.7.18-sign* tag is pushed, or by hand. Signs the release AAB with the existing
+# Runs only when the newswire-sign-v0.7.18 branch is pushed, or by hand. Signs the release AAB with the existing
 # Google Play UPLOAD key held in repository secrets. Nothing is published:
 # the signed AAB is a workflow artifact for manual upload to internal testing.
 #
@@ -9,7 +9,7 @@ name: Sign NewsWire v0.7.18 for Google Play (manual)
 # Alias is newswire-upload (as created by build-newswire-internal-release.yml).
 on:
   push:
-    tags: ['newswire-android-v0.7.18-sign*']
+    branches: [newswire-sign-v0.7.18]
   workflow_dispatch:
 permissions:
   contents: read
