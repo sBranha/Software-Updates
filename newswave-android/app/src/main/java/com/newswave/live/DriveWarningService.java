@@ -218,7 +218,7 @@ public final class DriveWarningService extends Service implements LocationListen
             connection.setConnectTimeout(RefreshBudget.timeout(6500)/2+1);connection.setReadTimeout(RefreshBudget.timeout(9000)/2+1);
             connection.setRequestProperty("Accept","application/geo+json");
             connection.setRequestProperty("User-Agent",
-                "NewsWire Drive Alerts/0.5.1 (https://github.com/sBranha/Software-Updates)");
+                "NewsWire Drive Alerts/0.7.18 (https://github.com/sBranha/Software-Updates)");
             if(connection.getResponseCode()!=200)
                 throw new IllegalStateException("NWS HTTP "+connection.getResponseCode());
             ByteArrayOutputStream bytes=new ByteArrayOutputStream();

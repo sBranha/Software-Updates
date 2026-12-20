@@ -645,7 +645,7 @@ public final class NewsWaveCarService extends CarAppService {
     }
 
     private static final class RadarRenderer implements SurfaceCallback {
-        private static final String USER_AGENT="NewsWire/0.7.9 (+https://github.com/sBranha/Software-Updates)";
+        private static final String USER_AGENT="NewsWire/0.7.18 (+https://github.com/sBranha/Software-Updates)";
         private static final long ROAD_CACHE_MS=7L*24*60*60*1000;
         private final File roadCacheDir;
         RadarRenderer(File cacheRoot){

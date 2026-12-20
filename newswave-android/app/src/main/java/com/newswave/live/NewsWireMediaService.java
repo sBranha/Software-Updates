@@ -210,7 +210,7 @@ public class NewsWireMediaService extends MediaBrowserServiceCompat {
     void loadBriefing(long token,String id) {
         loading=worker.submit(()->{
             try {
-                WidgetAreaResolver.Area area=WidgetAreaResolver.resolve(this);
+                WidgetAreaResolver.Area area=CarBriefingText.NATIONAL.equals(id)?null:carArea();
                 MyAreaData.Snapshot snapshot=null;
                 List<LocalNewspapers.Headline> headlines;
                 if(CarBriefingText.NATIONAL.equals(id)){
@@ -236,6 +236,46 @@ public class NewsWireMediaService extends MediaBrowserServiceCompat {
                 main.post(()->{if(!closed&&playback.current(token))fail(message);});
             }
         });
+    }
+    /**
+     * Where to centre the local briefing. The saved phone location expires after
+     * 30 minutes, so on a drive the car would otherwise fall back to the home ZIP.
+     * Use the phone's own recent fix (no new GPS request) and name the town on-device.
+     */
+    @SuppressWarnings("deprecation")
+    private WidgetAreaResolver.Area carArea() {
+        WidgetAreaResolver.Area saved=WidgetAreaResolver.resolve(this);
+        if(saved!=null&&saved.fromGps)return saved;
+        if(!getSharedPreferences("newswire-location",MODE_PRIVATE).getBoolean("follow_phone",true))return saved;
+        if(checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION)!=android.content.pm.PackageManager.PERMISSION_GRANTED
+           &&checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)!=android.content.pm.PackageManager.PERMISSION_GRANTED)return saved;
+        try {
+            android.location.LocationManager locations=(android.location.LocationManager)getSystemService(LOCATION_SERVICE);
+            android.location.Location best=null;
+            for(String provider:locations.getProviders(true)){
+                android.location.Location fix=locations.getLastKnownLocation(provider);
+                if(fix!=null&&(best==null||fix.getTime()>best.getTime()))best=fix;
+            }
+            long age=best==null?Long.MAX_VALUE:System.currentTimeMillis()-best.getTime();
+            if(best==null||age<0||age>WidgetAreaResolver.GPS_MAX_AGE_MS)return saved;
+            String city="",region="";
+            if(android.location.Geocoder.isPresent()){
+                List<android.location.Address> found=new android.location.Geocoder(this,Locale.US)
+                    .getFromLocation(best.getLatitude(),best.getLongitude(),1);
+                if(found!=null&&!found.isEmpty()){
+                    android.location.Address place=found.get(0);
+                    city=place.getLocality()!=null?place.getLocality():place.getSubAdminArea()!=null?place.getSubAdminArea():"";
+                    region=place.getAdminArea()!=null?place.getAdminArea():"";
+                }
+            }
+            if(city.isEmpty()||region.isEmpty())return saved!=null?saved:
+                new WidgetAreaResolver.Area(best.getLatitude(),best.getLongitude(),"","",true);
+            WidgetAreaResolver.rememberForegroundFix(this,best.getLatitude(),best.getLongitude(),city,region);
+            return new WidgetAreaResolver.Area(best.getLatitude(),best.getLongitude(),city,region,true);
+        }catch(Exception unavailable){
+            android.util.Log.w("NewsWireAudio","Recent phone location unavailable; using saved area",unavailable);
+            return saved;
+        }
     }
     void dataReady(long token,String text) {
         if(closed||!playback.current(token))return;

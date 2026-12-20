@@ -132,7 +132,7 @@ public final class NewsMonitorWorker extends Worker {
         HttpURLConnection conn=(HttpURLConnection)new URL("https://nasstatus.faa.gov/api/airport-status-information").openConnection();
         try{
             conn.setConnectTimeout(7000);conn.setReadTimeout(8000);
-            conn.setRequestProperty("User-Agent","NewsWire/0.7.16 (+https://github.com/sBranha/Software-Updates)");
+            conn.setRequestProperty("User-Agent","NewsWire/0.7.18 (+https://github.com/sBranha/Software-Updates)");
             if(conn.getResponseCode()!=200)throw new java.io.IOException("FAA HTTP "+conn.getResponseCode());
             ByteArrayOutputStream out=new ByteArrayOutputStream();
             try(InputStream in=conn.getInputStream()){
