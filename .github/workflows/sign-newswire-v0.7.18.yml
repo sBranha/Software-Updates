@@ -50,9 +50,15 @@ jobs:
           fi
           KEYSTORE="$RUNNER_TEMP/upload.p12"
           printf '%s' "$KEYSTORE_B64" | base64 -d > "$KEYSTORE"
-          echo "Upload certificate SHA-256 (compare with Play Console > App integrity > Upload key certificate):"
-          keytool -list -v -keystore "$KEYSTORE" -storetype PKCS12 -storepass "$KEY_PASS" -alias newswire-upload \
-            | grep -E 'SHA256:' | head -1
+          # The key that signed 0.7.14-0.7.17. Anything else would be rejected by Google Play.
+          EXPECTED="2A:51:33:B7:F0:9A:1E:27:38:56:F1:C7:B5:72:37:42:B8:2E:0D:4F:7D:E2:FF:24:93:2E:C5:3C:82:76:48:3E"
+          ACTUAL="$(keytool -list -v -keystore "$KEYSTORE" -storetype PKCS12 -storepass "$KEY_PASS" -alias newswire-upload \
+            | sed -n 's/^[[:space:]]*SHA256:[[:space:]]*//p' | head -1 | tr -d '[:space:]')"
+          echo "Upload certificate SHA-256: $ACTUAL"
+          if [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "This is not the NewsWire upload key that Google Play expects. Nothing was signed." >&2
+            rm -f "$KEYSTORE"; exit 1
+          fi
           jarsigner -keystore "$KEYSTORE" -storetype PKCS12 -storepass "$KEY_PASS" -keypass "$KEY_PASS" \
             -digestalg SHA-256 -sigalg SHA256withRSA \
             -signedjar NewsWire-v0.7.18-Google-Play-SIGNED.aab \
