@@ -142,6 +142,9 @@ public final class NewsWaveCarService extends CarAppService {
         private boolean warningsEnabled=true;
         private String mapStyle="satellite";
         private boolean perspective3d=true;
+        // Spoken news lives behind this radar screen: Android Auto shows one icon per app.
+        Screen newsView;
+        final CarNewsControl news;
         private final android.os.Handler radarRefreshHandler=
             new android.os.Handler(Looper.getMainLooper());
         private final Runnable radarRefreshTask=new Runnable(){
@@ -152,6 +155,7 @@ public final class NewsWaveCarService extends CarAppService {
         };
         RadarScreen(CarContext context){
             super(context);
+            news=new CarNewsControl(context,()->{Screen shown=newsView;if(shown!=null)shown.invalidate();});
             renderer=new RadarRenderer(context.getCacheDir());
             stations=readStations(context);
             String old=context.getSharedPreferences("newswave-car",Context.MODE_PRIVATE).getString("station","KHTX");
@@ -177,6 +181,7 @@ public final class NewsWaveCarService extends CarAppService {
                 radarRefreshHandler.removeCallbacks(radarRefreshTask);
               }
               if(event==Lifecycle.Event.ON_DESTROY){
+                news.release(); // car disconnected: the service pauses rather than moving audio to the phone
                 if(locationManager!=null&&locationListener!=null)
                   try{locationManager.removeUpdates(locationListener);}catch(Exception ignored){}
                 renderer.close();
@@ -282,6 +287,21 @@ public final class NewsWaveCarService extends CarAppService {
             c.drawText(symbol,24,35,paint);
             return new CarIcon.Builder(IconCompat.createWithBitmap(bmp)).build();
         }
+        // Speaker-with-waves icon: opens spoken news (Play My News / National News).
+        private CarIcon newsIcon(){
+            Bitmap bmp=Bitmap.createBitmap(48,48,Bitmap.Config.ARGB_8888);
+            Canvas canvas=new Canvas(bmp);
+            Paint fill=new Paint(Paint.ANTI_ALIAS_FLAG);fill.setColor(Color.WHITE);
+            android.graphics.Path speaker=new android.graphics.Path();
+            speaker.moveTo(8,19);speaker.lineTo(15,19);speaker.lineTo(24,11);speaker.lineTo(24,37);
+            speaker.lineTo(15,29);speaker.lineTo(8,29);speaker.close();
+            canvas.drawPath(speaker,fill);
+            Paint wave=new Paint(Paint.ANTI_ALIAS_FLAG);wave.setColor(Color.WHITE);
+            wave.setStyle(Paint.Style.STROKE);wave.setStrokeWidth(3.5f);wave.setStrokeCap(Paint.Cap.ROUND);
+            canvas.drawArc(new android.graphics.RectF(20,16,34,32),-50,100,false,wave);
+            canvas.drawArc(new android.graphics.RectF(19,9,42,39),-50,100,false,wave);
+            return new CarIcon.Builder(IconCompat.createWithBitmap(bmp)).build();
+        }
         // Icon-only settings action keeps the host controls compact and legible.
         private CarIcon settingsIcon(){
             Bitmap bmp=Bitmap.createBitmap(48,48,Bitmap.Config.ARGB_8888);
@@ -347,6 +367,9 @@ public final class NewsWaveCarService extends CarAppService {
                 .setPanModeListener(isPanning->{ if(isPanning)setFollow(false); })
                 .build();
             ActionStrip settings=new ActionStrip.Builder()
+                .addAction(new Action.Builder().setIcon(newsIcon())
+                    .setOnClickListener(()->getScreenManager().push(
+                        new NewsAudioScreen(getCarContext(),this))).build())
                 .addAction(new Action.Builder().setIcon(settingsIcon())
                     .setOnClickListener(()->getScreenManager().push(
                         new RadarOptionsScreen(getCarContext(),this))).build())
@@ -362,6 +385,39 @@ public final class NewsWaveCarService extends CarAppService {
         }
     }
 
+
+    /** Spoken news from the radar app: Android Auto hides the separate audio entry. */
+    private static final class NewsAudioScreen extends Screen {
+        private final RadarScreen radar;
+        NewsAudioScreen(CarContext context,RadarScreen radar){
+            super(context);this.radar=radar;
+            radar.newsView=this;radar.news.connect();
+            getLifecycle().addObserver((androidx.lifecycle.LifecycleEventObserver)(source,event)->{
+                if(event==Lifecycle.Event.ON_DESTROY&&radar.newsView==this)radar.newsView=null;
+            });
+        }
+        @NonNull @Override public Template onGetTemplate(){
+            CarNewsControl news=radar.news;
+            ItemList.Builder items=new ItemList.Builder();
+            items.addItem(new Row.Builder().setTitle("▶ Play My News")
+                .addText("Local weather, NWS alerts and headlines")
+                .setOnClickListener(()->{news.play(CarBriefingText.LOCAL);invalidate();}).build());
+            items.addItem(new Row.Builder().setTitle("▶ National News")
+                .addText("Top national headlines")
+                .setOnClickListener(()->{news.play(CarBriefingText.NATIONAL);invalidate();}).build());
+            // Same rows every time: Android Auto counts a change in row count as a new
+            // screen, and too many of those in one session ends the app on the car.
+            items.addItem(new Row.Builder().setTitle(news.playing()?"❚❚ Pause":"▶ Resume")
+                .addText(news.playing()||news.paused()?news.title():"Nothing playing")
+                .setOnClickListener(()->{news.pauseOrResume();invalidate();}).build());
+            items.addItem(new Row.Builder().setTitle("■ Stop")
+                .setOnClickListener(()->{news.stop();invalidate();}).build());
+            items.addItem(new Row.Builder().setTitle("Status").addText(news.status()).build());
+            return new ListTemplate.Builder().setSingleList(items.build())
+                .setHeader(new Header.Builder().setTitle("NewsWire spoken news")
+                    .setStartHeaderAction(Action.BACK).build()).build();
+        }
+    }
 
     // On-demand information screen opened by the ⓘ action beside settings.
     // Four short rows avoid cluttering the car display while driving.

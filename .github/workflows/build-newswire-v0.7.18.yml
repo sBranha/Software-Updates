@@ -21,6 +21,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
+      - name: Refresh dependency locks (Guava no longer declared directly)
+        run: |
+          ./newswave-android/gradlew -p newswave-android :app:dependencies --write-locks --no-daemon > /dev/null
+          echo "=== LOCKFILE DIFF START ==="; git diff --no-color newswave-android/app/gradle.lockfile; echo "=== LOCKFILE DIFF END ==="
       - name: Verify pinned map dependencies and update station data
         run: |
           (cd newswave-android && sha256sum --check map-assets.sha256)
@@ -52,7 +56,7 @@ jobs:
           radio=(root/"NewsRadioActivity.java").read_text()
           voice=(root/"DrivingAlertSpeaker.java").read_text()
           directory=(root/"NoaaRadioDirectory.java").read_text()
-          assert "versionCode 53" in build and "versionName '0.7.18'" in build
+          assert "versionCode 54" in build and "versionName '0.7.19'" in build
           assert "applicationId 'com.newswire.live'" in build
           for term in ('LOCAL NEWS','NATIONAL NEWS','dashboardGroup','renderNationalNews','nationalHeadlines()',
                        'LIVE SATELLITE MAP','EMERGENCY CENTER','NEWSWIRE RADIO'):
@@ -101,6 +105,8 @@ jobs:
           assert 'setIcon(settingsIcon())' in car
           assert 'setIcon(infoIcon())' in car
           live=(root/"LiveTVActivity.java").read_text()
+          # Spoken news reachable from the radar app (Android Auto shows one icon per app).
+          assert "new NewsAudioScreen(getCarContext(),this)" in car and "playFromMediaId" in (root/"CarNewsControl.java").read_text()
           # Parked video: app marked as video, playback paused in onPause when the car moves.
           assert 'android:appCategory="video"' in Path("newswave-android/app/src/main/AndroidManifest.xml").read_text()
           assert "@Override protected void onPause(){" in live and "pauseMedia();" in live and "m.pause()" in live
@@ -174,21 +180,22 @@ jobs:
       - name: Verify archive integrity and package files
         run: |
           set -euo pipefail
-          cp newswave-android/app/build/outputs/apk/debug/app-debug.apk NewsWire-v0.7.18-TEST.apk
-          cp newswave-android/app/build/outputs/bundle/release/app-release.aab NewsWire-v0.7.18-UNSIGNED.aab
-          test -s NewsWire-v0.7.18-TEST.apk
-          test -s NewsWire-v0.7.18-UNSIGNED.aab
-          unzip -t NewsWire-v0.7.18-TEST.apk >/dev/null
-          unzip -l NewsWire-v0.7.18-TEST.apk | grep 'assets/drive_map.html'
-          unzip -l NewsWire-v0.7.18-TEST.apk | grep 'assets/maplibre-gl.js'
-          unzip -t NewsWire-v0.7.18-UNSIGNED.aab >/dev/null
-          sha256sum NewsWire-v0.7.18-TEST.apk NewsWire-v0.7.18-UNSIGNED.aab > SHA256SUMS.txt
+          cp newswave-android/app/build/outputs/apk/debug/app-debug.apk NewsWire-v0.7.19-TEST.apk
+          cp newswave-android/app/build/outputs/bundle/release/app-release.aab NewsWire-v0.7.19-UNSIGNED.aab
+          test -s NewsWire-v0.7.19-TEST.apk
+          test -s NewsWire-v0.7.19-UNSIGNED.aab
+          echo "AAB size bytes: $(stat -c %s NewsWire-v0.7.19-UNSIGNED.aab)"
+          unzip -t NewsWire-v0.7.19-TEST.apk >/dev/null
+          unzip -l NewsWire-v0.7.19-TEST.apk | grep 'assets/drive_map.html'
+          unzip -l NewsWire-v0.7.19-TEST.apk | grep 'assets/maplibre-gl.js'
+          unzip -t NewsWire-v0.7.19-UNSIGNED.aab >/dev/null
+          sha256sum NewsWire-v0.7.19-TEST.apk NewsWire-v0.7.19-UNSIGNED.aab > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: NewsWire-v0.7.18-APK-and-UNSIGNED-AAB
+          name: NewsWire-v0.7.19-APK-and-UNSIGNED-AAB
           path: |
-            NewsWire-v0.7.18-TEST.apk
-            NewsWire-v0.7.18-UNSIGNED.aab
+            NewsWire-v0.7.19-TEST.apk
+            NewsWire-v0.7.19-UNSIGNED.aab
             SHA256SUMS.txt
             newswave-android/app/gradle.lockfile
           retention-days: 15
@@ -197,7 +204,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: NewsWire-v0.7.18-validation-reports
+          name: NewsWire-v0.7.19-validation-reports
           path: |
             newswave-android/app/build/reports/lint-results-release.*
             newswave-android/app/build/test-results/testDebugUnitTest/*.xml
