@@ -101,6 +101,9 @@ jobs:
           assert 'setIcon(settingsIcon())' in car
           assert 'setIcon(infoIcon())' in car
           live=(root/"LiveTVActivity.java").read_text()
+          # Parked video: app marked as video, playback paused in onPause when the car moves.
+          assert 'android:appCategory="video"' in Path("newswave-android/app/src/main/AndroidManifest.xml").read_text()
+          assert "@Override protected void onPause(){" in live and "pauseMedia();" in live and "m.pause()" in live
           for required in ("ryanhall-youtube","ryanhall-facebook","watchCustomLink",
                            "isApprovedVideoLink","newswire-car-stream"):
               assert required in live,required

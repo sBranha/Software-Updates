@@ -334,8 +334,8 @@ public final class LiveTVActivity extends Activity {
         saveForCar(channel);
         closeWebView();
         status.setText("Opening "+channel.name+
-            " on the phone · saved for car info. Dashboard video requires a "+
-            "compatible parked-video system or external adapter.");
+            " · on supported cars this also plays on the dashboard while parked, "+
+            "and pauses when you drive.");
         playerBox.setVisibility(View.VISIBLE);
         player=new WebView(this);
         player.setBackgroundColor(Color.BLACK);
@@ -407,9 +407,27 @@ public final class LiveTVActivity extends Activity {
         if(player!=null){closePlayer();return;}
         finish();
     }
+    /**
+     * Parked video in cars (Android Auto parked video / Android Automotive): when the
+     * car starts moving the system hides this screen and calls onPause, and both video
+     * and audio must stop right then. Playback is not resumed automatically; the
+     * viewer taps play again once parked.
+     */
+    @Override protected void onPause(){
+        pauseMedia();
+        super.onPause();
+    }
     @Override protected void onStop(){
-        if(player!=null)player.onPause();
+        pauseMedia();
         super.onStop();
+    }
+    private void pauseMedia(){
+        if(player==null)return;
+        try{
+            player.evaluateJavascript("(function(){document.querySelectorAll('video,audio')"+
+                ".forEach(function(m){try{m.pause();}catch(e){}});})();",null);
+        }catch(RuntimeException ignored){}
+        player.onPause();
     }
     @Override protected void onResume(){
         super.onResume();
