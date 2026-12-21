@@ -19,13 +19,12 @@ const bridge=window.NWBridge||{ready(){},failed(){}};
 const ESRI='https://services.arcgisonline.com/ArcGIS/rest/services/';
 const STYLES={
  road:'https://tiles.openfreemap.org/styles/dark',
+ terrain:'https://tiles.openfreemap.org/styles/dark',
  satellite:{version:8,sources:{
    imagery:{type:'raster',tiles:[ESRI+'World_Imagery/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:19,attribution:'Tiles © Esri'},
    roads:{type:'raster',tiles:[ESRI+'Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:19},
    labels:{type:'raster',tiles:[ESRI+'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:19}},
   layers:[{id:'imagery',type:'raster',source:'imagery'},{id:'roads',type:'raster',source:'roads'},{id:'labels',type:'raster',source:'labels'}]},
- terrain:{version:8,sources:{terrain:{type:'raster',tiles:[ESRI+'World_Topo_Map/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:17,attribution:'Tiles © Esri'}},
-  layers:[{id:'terrain',type:'raster',source:'terrain'}]}
 };
 // Layer ids the radar and warnings sit under, so street names stay readable on top.
 const LABEL_BEFORE={satellite:'roads'};
@@ -38,6 +37,25 @@ function stationUrl(id,product){
 }
 let map,st={style:'road',persp:true,follow:true,warnOn:true,radar:{national:false,station:'KHTX',product:'SR_BREF'}};
 let styleShown=null,radarKey=null,stamp=Date.now(),warnData={type:'FeatureCollection',features:[]},lastZoomCmd=-1,arrow,marker,loaded=false;
+// The stock dark style is near-black; lift it to a readable dark gray with clear roads.
+let brightened=false; // once per loaded style (repainting fires styledata again)
+function brightenDark(){
+ if(brightened||st.style!=='road'||!map.isStyleLoaded())return;
+ brightened=true;
+ for(const l of map.getStyle().layers||[]){
+  const id=l.id.toLowerCase();
+  try{
+   if(l.type==='background')map.setPaintProperty(l.id,'background-color','#2d3846');
+   else if(l.type==='fill'&&/water|ocean|lake|river/.test(id))map.setPaintProperty(l.id,'fill-color','#1f4466');
+   else if(l.type==='fill'&&/building/.test(id))map.setPaintProperty(l.id,'fill-color','#3b4757');
+   else if(l.type==='fill'&&/park|wood|forest|grass|landcover/.test(id))map.setPaintProperty(l.id,'fill-color','#2f4239');
+   else if(l.type==='line'&&/casing/.test(id))map.setPaintProperty(l.id,'line-color','#232c37');
+   else if(l.type==='line'&&/motorway|trunk|primary|highway_major/.test(id))map.setPaintProperty(l.id,'line-color','#d9c08a');
+   else if(l.type==='line'&&/road|highway|street|secondary|tertiary|minor|service|transportation/.test(id))map.setPaintProperty(l.id,'line-color','#9aa7b8');
+   else if(l.type==='symbol'){map.setPaintProperty(l.id,'text-color','#f1f5f9');map.setPaintProperty(l.id,'text-halo-color','#1b2330');}
+  }catch(_){}
+ }
+}
 function firstLabelLayer(){
  if(LABEL_BEFORE[st.style])return LABEL_BEFORE[st.style];
  const layers=map.getStyle().layers||[];
@@ -49,6 +67,7 @@ function radarTiles(){
 }
 function addOverlays(){
  if(!map.isStyleLoaded())return;
+ brightenDark();
  const before=firstLabelLayer(),r=radarTiles();radarKey=r.key;
  if(!map.getSource('radar'))map.addSource('radar',{type:'raster',tiles:[r.url],tileSize:512,attribution:'Weather NOAA/NWS'});
  if(!map.getLayer('radar'))map.addLayer({id:'radar',type:'raster',source:'radar',
@@ -78,18 +97,26 @@ function camera(animate){
    marker.setRotation(Number.isFinite(st.user.heading)?st.user.heading-map.getBearing():0);}
  }
 }
+const DPR=()=>window.devicePixelRatio||1;
 window.nw={
  state(next){
   const styleChanged=next.style!==st.style;st=next;
-  if(!map)return;
-  if(styleChanged||styleShown===null){styleShown=st.style;map.setStyle(STYLES[st.style]||STYLES.road);
+  if(!map){init(st.style);return;} // first state: open straight in the chosen map type
+  if(styleChanged||styleShown===null){styleShown=st.style;brightened=false;map.setStyle(STYLES[st.style]||STYLES.road);
    map.once('styledata',()=>{addOverlays();camera(false);});}
   else{addOverlays();refreshRadar(false);}
   const cmd=st.cmd;
   if(cmd&&cmd.id!==lastZoomCmd){
    // One-off camera commands from the car buttons (recenter, show a station, Local/National).
    lastZoomCmd=cmd.id;
-   if(st.follow&&st.user)map.easeTo({zoom:cmd.z,duration:700});
+   if(st.follow&&st.user){
+    // "Back to me": one combined move (separate moves cancel each other).
+    const h=map.getContainer().clientHeight,heading=Number.isFinite(st.user.heading)?st.user.heading:0;
+    marker.setLngLat([st.user.lon,st.user.lat]);arrow.style.display='';
+    map.easeTo({center:[st.user.lon,st.user.lat],zoom:cmd.z,bearing:st.persp?heading:0,pitch:st.persp?55:0,
+     padding:{top:st.persp?h*0.34:0,bottom:0,left:0,right:0},duration:900});
+    return;
+   }
    else if(cmd.lat!=null)map.easeTo({center:[cmd.lon,cmd.lat],zoom:cmd.z,bearing:0,pitch:0,
      padding:{top:0,bottom:0,left:0,right:0},duration:900});
    else map.easeTo({zoom:cmd.z,bearing:0,pitch:0,padding:{top:0,bottom:0,left:0,right:0},duration:700});
@@ -100,19 +127,30 @@ window.nw={
    around:st.follow&&st.user?[st.user.lon,st.user.lat]:undefined});},
  scaleBy(f,x,y){
   if(!map||!(f>0))return;
+  x/=DPR();y/=DPR();
   const z=Math.max(2.5,Math.min(19,map.getZoom()+Math.log2(f)));
   const around=st.follow&&st.user?[st.user.lon,st.user.lat]:(x>=0&&y>=0?map.unproject([x,y]):undefined);
   map.jumpTo({zoom:z,around});
  },
- panBy(dx,dy){if(map)map.panBy([dx,dy],{duration:0});},
- fling(vx,vy){if(map)map.panBy([-vx*0.25,-vy*0.25],{duration:650,easing:t=>1-Math.pow(1-t,3)});},
+ panBy(dx,dy){if(map)map.panBy([dx/DPR(),dy/DPR()],{duration:0});},
+ fling(vx,vy){
+  if(!map)return;
+  // Gentle glide, capped so a quick flick never throws the map across the world.
+  let x=-vx/DPR()*0.18,y=-vy/DPR()*0.18;const len=Math.hypot(x,y),max=420;
+  if(len>max){x*=max/len;y*=max/len;}
+  map.panBy([x,y],{duration:600,easing:t=>1-Math.pow(1-t,3)});
+ },
  warnings(data){warnData=data;if(map&&map.getSource('warn'))map.getSource('warn').setData(data);}
 };
+function init(styleName){
 try{
+ if(map)return;
  if(typeof maplibregl!=='object')throw new Error('map engine missing');
- map=new maplibregl.Map({container:'map',style:STYLES.road,center:[-86.6,34.7],zoom:15,pitch:55,
+ const start=st.user?[st.user.lon,st.user.lat]:[-86.6,34.7];
+ map=new maplibregl.Map({container:'map',style:STYLES[styleName]||STYLES.road,center:start,zoom:15,pitch:st.persp?55:0,
+  bearing:st.persp&&st.user&&Number.isFinite(st.user.heading)?st.user.heading:0,
   interactive:false,attributionControl:{compact:false},fadeDuration:150,maxPitch:60});
- styleShown='road';
+ styleShown=styleName;
  arrow=document.createElement('div');arrow.className='arrow';
  arrow.innerHTML='<svg viewBox="0 0 64 76" xmlns="http://www.w3.org/2000/svg"><path d="M32 3L57 65 32 53 7 65Z" fill="#fa4c20" stroke="#ffe39a" stroke-width="3" stroke-linejoin="round"/><path d="M32 3v50L7 65Z" fill="#ff9d31" opacity=".95"/></svg>';
  arrow.style.display='none';
@@ -126,4 +164,7 @@ try{
  setInterval(()=>{stamp=Date.now();refreshRadar(true);},120000);
  window.addEventListener('resize',()=>map.resize());
 }catch(e){bridge.failed(String(e&&e.message||e));}
+}
+// If the car hasn't sent its settings yet, open the street map anyway.
+setTimeout(()=>{if(!map)init('road');},2500);
 </script></body></html>

@@ -40,6 +40,7 @@ final class CarNewsControl {
                         controller=new MediaControllerCompat(context,browser.getSessionToken());
                         controller.registerCallback(updates);
                         if(pending!=null){String id=pending;pending=null;playNow(id);}
+                        if(prefetchWanted){prefetchWanted=false;prefetch();}
                     }catch(Exception error){Log.w("NewsWireAuto","News session unavailable",error);}
                     listener.changed();
                 }
@@ -57,6 +58,13 @@ final class CarNewsControl {
     }
     private void playNow(String id){controller.getTransportControls().playFromMediaId(id,null);}
 
+    private boolean prefetchWanted;
+    /** Ask the news service to get both briefings ready in the background. */
+    void prefetch(){
+        if(released)return;
+        if(controller==null){prefetchWanted=true;connect();return;}
+        controller.getTransportControls().sendCustomAction(NewsWireMediaService.PREFETCH,null);
+    }
     void pauseOrResume(){
         if(controller==null)return;
         if(playing())controller.getTransportControls().pause();

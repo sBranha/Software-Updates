@@ -104,6 +104,9 @@ public class NewsWireMediaService extends MediaBrowserServiceCompat {
         session.setCallback(new MediaSessionCompat.Callback(){
             @Override public void onPlay(){playCurrent();}
             @Override public void onPlayFromMediaId(String id,Bundle extras){select(id);}
+            @Override public void onCustomAction(String action,Bundle extras){
+                if(PREFETCH.equals(action))prefetch();
+            }
             @Override public void onPlayFromSearch(String query,Bundle extras){select(CarBriefingText.search(query));}
             @Override public void onPrepare(){
                 if(playback.phase()==CarPlaybackState.Phase.IDLE||playback.phase()==CarPlaybackState.Phase.STOPPED)
@@ -208,8 +211,43 @@ public class NewsWireMediaService extends MediaBrowserServiceCompat {
 
     /** Separated so service tests can supply deterministic data without contacting news providers. */
     void loadBriefing(long token,String id) {
+        String ready=freshCached(id);
+        if(ready!=null){main.post(()->dataReady(token,ready));return;}
         loading=worker.submit(()->{
             try {
+                String cached=freshCached(id); // a prefetch may have just finished
+                String text=cached!=null?cached:buildBriefing(id);
+                main.post(()->dataReady(token,text));
+            }catch(Exception error){
+                String message=error instanceof IllegalStateException?error.getMessage():
+                    "News is unavailable. Check the connection and tap Play to retry.";
+                main.post(()->{if(!closed&&playback.current(token))fail(message);});
+            }
+        });
+    }
+
+    // ---- Prefetch: the car asks for both briefings as soon as the radar opens, so
+    // Play starts speaking in seconds instead of waiting on weather and news sites.
+    static final String PREFETCH="com.newswire.live.PREFETCH";
+    private static final long BRIEFING_FRESH_MS=5*60_000;
+    private final java.util.concurrent.ConcurrentHashMap<String,String> briefingText=new java.util.concurrent.ConcurrentHashMap<>();
+    private final java.util.concurrent.ConcurrentHashMap<String,Long> briefingAt=new java.util.concurrent.ConcurrentHashMap<>();
+    private String freshCached(String id){
+        Long at=briefingAt.get(id);String text=briefingText.get(id);
+        if(at==null||text==null)return null;
+        long age=System.currentTimeMillis()-at;
+        return age>=0&&age<BRIEFING_FRESH_MS?text:null;
+    }
+    private void prefetch(){
+        if(closed)return;
+        try{worker.submit(()->{
+            for(String id:new String[]{CarBriefingText.LOCAL,CarBriefingText.NATIONAL}){
+                if(closed||freshCached(id)!=null)continue;
+                try{buildBriefing(id);}catch(Exception ignored){} // Play will retry and report errors
+            }
+        });}catch(java.util.concurrent.RejectedExecutionException ignored){}
+    }
+    private String buildBriefing(String id) throws Exception {
                 WidgetAreaResolver.Area area=CarBriefingText.NATIONAL.equals(id)?null:carArea();
                 MyAreaData.Snapshot snapshot=null;
                 List<LocalNewspapers.Headline> headlines;
@@ -229,13 +267,8 @@ public class NewsWireMediaService extends MediaBrowserServiceCompat {
                     snapshot.temperature,snapshot.condition,snapshot.wind,snapshot.conditionsAvailable,
                     snapshot.warningsAvailable,snapshot.observationAt,snapshot.warnings);
                 String text=CarBriefingText.format(id,area==null?"":area.label,weather,stories,System.currentTimeMillis());
-                main.post(()->dataReady(token,text));
-            }catch(Exception error){
-                String message=error instanceof IllegalStateException?error.getMessage():
-                    "News is unavailable. Check the connection and tap Play to retry.";
-                main.post(()->{if(!closed&&playback.current(token))fail(message);});
-            }
-        });
+                briefingText.put(id,text);briefingAt.put(id,System.currentTimeMillis());
+                return text;
     }
     /**
      * Where to centre the local briefing. The saved phone location expires after

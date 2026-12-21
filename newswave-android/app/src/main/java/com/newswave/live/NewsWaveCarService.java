@@ -156,12 +156,14 @@ public final class NewsWaveCarService extends CarAppService {
         RadarScreen(CarContext context){
             super(context);
             news=new CarNewsControl(context,()->{Screen shown=newsView;if(shown!=null)shown.invalidate();});
+            news.prefetch(); // briefings ready before the driver taps Play
             renderer=new RadarRenderer(context,context.getCacheDir());
             stations=readStations(context);
             String old=context.getSharedPreferences("newswave-car",Context.MODE_PRIVATE).getString("station","KHTX");
             chosen=find(old);
             mapStyle=context.getSharedPreferences("newswave-car",Context.MODE_PRIVATE)
                 .getString("map_style","satellite");
+            if("terrain".equals(mapStyle))mapStyle="road";
             perspective3d=context.getSharedPreferences("newswave-car",Context.MODE_PRIVATE)
                 .getBoolean("perspective_3d",true);
             renderer.setMapStyle(mapStyle);
@@ -349,8 +351,11 @@ public final class NewsWaveCarService extends CarAppService {
             // can trigger "NewsWire has encountered an unexpected error" on Auto.
             // Keep one minimal valid row until a supported map-only weather
             // template is available. Do not disguise this as NavigationTemplate.
+            // Android Auto requires this panel for weather map apps (WeatherWise is
+            // listed differently). Use it for something useful instead of a blank box.
             Pane status=new Pane.Builder()
-                .addRow(new Row.Builder().setTitle("●").build())
+                .addRow(new Row.Builder().setTitle(nationwide?"Nationwide radar":"Radar · "+chosen.name)
+                    .addText(warningsEnabled?"NWS warnings on · 🔊 spoken news":"🔊 spoken news · ⚙ map & alerts").build())
                 .build();
             PaneTemplate pane=new PaneTemplate.Builder(status).build();
             ActionStrip controls=new ActionStrip.Builder()
@@ -647,7 +652,8 @@ public final class NewsWaveCarService extends CarAppService {
         MapStyleScreen(CarContext context,RadarScreen radar){super(context);this.radar=radar;}
         @NonNull @Override public Template onGetTemplate(){
             ItemList.Builder list=new ItemList.Builder();
-            for(String style:new String[]{"road","satellite","terrain"}){
+            // Terrain was a washed-out white map; dark streets and satellite remain.
+            for(String style:new String[]{"road","satellite"}){
                 String display=RadarRenderer.styleName(style);
                 list.addItem(new Row.Builder()
                     .setTitle((style.equals(radar.mapStyle)?"✓ ":"")+display)
@@ -808,7 +814,8 @@ public final class NewsWaveCarService extends CarAppService {
             return "Satellite";
         }
         void setMapStyle(String style){
-            if(!"road".equals(style)&&!"terrain".equals(style)&&!"satellite".equals(style))style="satellite";
+            if("terrain".equals(style))style="road";
+            if(!"road".equals(style)&&!"satellite".equals(style))style="satellite";
             synchronized(lock){mapStyle=style;}
             refresh();
         }
