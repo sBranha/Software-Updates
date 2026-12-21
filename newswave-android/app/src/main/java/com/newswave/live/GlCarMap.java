@@ -33,6 +33,21 @@ final class GlCarMap {
     private Presentation presentation;
     private WebView web;
     private volatile boolean loaded,released;
+    // Watchdog: the page reports in every few seconds. If it goes quiet (WebView
+    // paused, GPU stalled, phone display off) or never draws, hand over to the
+    // classic map instead of leaving the car screen black.
+    private volatile long lastAlive;private volatile int frames;
+    private final Runnable watchdog=new Runnable(){
+        @Override public void run(){
+            if(released)return;
+            long quiet=android.os.SystemClock.uptimeMillis()-lastAlive;
+            if(loaded&&quiet>15000){fail("map stopped responding for "+quiet/1000+" s");return;}
+            if(loaded&&frames==0&&quiet<15000&&android.os.SystemClock.uptimeMillis()-readyAt>12000){
+                fail("map never drew a frame");return;}
+            main.postDelayed(this,5000);
+        }
+    };
+    private long readyAt;
     private String pendingState;
 
     GlCarMap(Context context,Listener listener){this.context=context;this.listener=listener;}
@@ -111,10 +126,15 @@ final class GlCarMap {
             main.post(()->{
                 if(released)return;
                 loaded=true;
+                readyAt=lastAlive=android.os.SystemClock.uptimeMillis();
+                main.postDelayed(watchdog,5000);
                 if(pendingState!=null)run("nw.state("+pendingState+")");
                 listener.ready();
             });
         }
         @JavascriptInterface public void failed(String reason){main.post(()->fail(String.valueOf(reason)));}
+        @JavascriptInterface public void alive(int drawn){
+            lastAlive=android.os.SystemClock.uptimeMillis();frames=drawn;
+        }
     }
 }

@@ -172,6 +172,8 @@ try{
  marker=new maplibregl.Marker({element:arrow,anchor:'center',rotationAlignment:'viewport',pitchAlignment:'viewport'})
   .setLngLat([-86.6,34.7]).addTo(map);
  map.on('load',()=>{loaded=true;addOverlays();camera(false);bridge.ready();});
+ let drawn=0;map.on('render',()=>{drawn++;});
+ setInterval(()=>{try{bridge.alive(drawn);}catch(_){}},4000);
  map.on('styledata',()=>addOverlays());
  map.on('moveend',()=>refreshRadar(false));
  map.on('error',e=>{if(!loaded)console.warn('car map',e&&e.error&&e.error.message);});

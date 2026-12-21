@@ -806,11 +806,26 @@ public final class NewsWaveCarService extends CarAppService {
                 map.warnings(new org.json.JSONObject().put("type","FeatureCollection").put("features",features).toString());
             }catch(org.json.JSONException ignored){}
         }
+        private android.content.SharedPreferences carPrefs(){
+            return context.getSharedPreferences("newswave-car",Context.MODE_PRIVATE);
+        }
         private void startVectorMap(SurfaceContainer c){
             if(glFailed||gl!=null)return;
+            // After two failed car sessions in a row, go straight to the classic map
+            // for a day instead of making the driver wait on a black screen again.
+            android.content.SharedPreferences prefs=carPrefs();
+            if(prefs.getInt("gl_failures",0)>=2&&System.currentTimeMillis()-prefs.getLong("gl_failed_at",0)<24L*60*60*1000){
+                glFailed=true;return;
+            }
             GlCarMap map=new GlCarMap(context,new GlCarMap.Listener(){
-                @Override public void ready(){glActive=true;pushState();pushWarnings();}
+                @Override public void ready(){
+                    glActive=true;carPrefs().edit().putInt("gl_failures",0).apply();
+                    pushState();pushWarnings();
+                }
                 @Override public void failed(String reason){
+                    android.content.SharedPreferences p=carPrefs();
+                    p.edit().putInt("gl_failures",p.getInt("gl_failures",0)+1)
+                        .putLong("gl_failed_at",System.currentTimeMillis()).apply();
                     // Keep driving with the classic map for the rest of this car session.
                     glFailed=true;glActive=false;gl=null;
                     synchronized(lock){revision++;}
