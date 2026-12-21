@@ -1,9 +1,9 @@
 {
-  "version": "0.3.3",
-  "publishedAt": "2026-12-21T14:09:27Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/hog-remote/android/Hog-Remote-Android-0.3.3.apk",
-  "sha256": "333126655f7e8aa35fb95d3de4e5fe35bc853c34e1eb0ea4cbc691c24c6ab7d2",
-  "size": 1236438,
-  "test": false,
-  "notes": "Volunteers see only Scenes and Pictures until Admin is unlocked; Front Panel and the keys that change the show need the admin PIN; Looks match the Hog's Cuelist Directory; Auditorium Lights turns on the bulbs; new Wednesday Prayer scene; picture buttons can run one of your Scenes."
+  "version": "0.3.4",
+  "publishedAt": "2026-12-21T18:16:47Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/hog-remote/android/Hog-Remote-Android-0.3.4.apk",
+  "sha256": "0553a71c85478132f9ec2790860a42da41e1a2367381874a25efaab4abc73073",
+  "size": 1236762,
+  "test": true,
+  "notes": "Addresses are Admin-only: the Hog's IP and ports and this computer's address no longer go to every screen on the Wi-Fi; they show only in Admin after the admin PIN."
 }
