@@ -1,9 +1,9 @@
 {
-  "version": "0.2.13",
-  "publishedAt": "2026-12-21T18:21:01Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/wing-easy-mode/windows/WING-Easy-Mode-Setup-0.2.13.exe",
-  "sha256": "dcae49a986b9974e91cf0b2275703024752e7527cd8fd72a92612d3aa0bda75b",
-  "size": 79499612,
+  "version": "0.2.14",
+  "publishedAt": "2026-12-21T18:54:56Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/wing-easy-mode/windows/WING-Easy-Mode-Setup-0.2.14.exe",
+  "sha256": "3df662215b5bb69a51c5413699d92d78e1254feb6339ea77c300d44735146bb1",
+  "size": 79500511,
   "test": true,
-  "notes": "Fixes typing in Admin after deleting a card. Each card now says exactly what its button does."
+  "notes": "Admin front page is now tiles like the real front page: click a card to edit it, drag to reorder, up to 24 cards."
 }
