@@ -1,9 +1,9 @@
 {
-  "version": "0.2.11",
-  "publishedAt": "2026-12-21T17:57:38Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/wing-easy-mode/windows/WING-Easy-Mode-Setup-0.2.11.exe",
-  "sha256": "22cc3089471898b934f4bde697004ae92f68f9acbff5bf4f1fd79efe542a9cae",
-  "size": 79499102,
+  "version": "0.2.12",
+  "publishedAt": "2026-12-21T18:05:56Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/wing-easy-mode/windows/WING-Easy-Mode-Setup-0.2.12.exe",
+  "sha256": "48526c729ca9d2b14d88b02960404a46752a77ebcc1734ad49254b5795302f6e",
+  "size": 79499197,
   "test": true,
-  "notes": "Tap a lit tile to turn off just that one (music off keeps the mic on). Done still puts everything back."
+  "notes": "The sound board's address only shows in Admin. Name centered at the top, version moved into Admin. New cards start empty."
 }
