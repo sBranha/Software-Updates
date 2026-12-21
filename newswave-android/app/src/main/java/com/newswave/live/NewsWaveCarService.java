@@ -140,6 +140,7 @@ public final class NewsWaveCarService extends CarAppService {
         private LocationListener locationListener;
         private final RadarRenderer renderer;
         private boolean warningsEnabled=true;
+        private String lastWarningHere;
         private String mapStyle="satellite";
         private boolean perspective3d=true;
         // Spoken news lives behind this radar screen: Android Auto shows one icon per app.
@@ -170,6 +171,10 @@ public final class NewsWaveCarService extends CarAppService {
             renderer.setPerspective(perspective3d);
             try{context.getCarService(AppManager.class).setSurfaceCallback(renderer);}catch(Exception e){Log.w(LOG,"No map surface yet",e);}
             renderer.change(chosen,mode,nationwide);
+            renderer.onWarnings=()->{ // redraw the panel only when "inside a warning" changes
+                String here=renderer.warningHere();
+                if(!java.util.Objects.equals(here,lastWarningHere)){lastWarningHere=here;invalidate();}
+            };
             renderer.setWarningVisibility(true);
             startFollowing();
             getLifecycle().addObserver((androidx.lifecycle.LifecycleEventObserver)(source,event)->{
@@ -353,10 +358,12 @@ public final class NewsWaveCarService extends CarAppService {
             // template is available. Do not disguise this as NavigationTemplate.
             // Android Auto requires this panel for weather map apps (WeatherWise is
             // listed differently). Use it for something useful instead of a blank box.
-            Pane status=new Pane.Builder()
-                .addRow(new Row.Builder().setTitle(nationwide?"Nationwide radar":"Radar · "+chosen.name)
-                    .addText(warningsEnabled?"NWS warnings on · 🔊 spoken news":"🔊 spoken news · ⚙ map & alerts").build())
-                .build();
+            // Kept to one short line; it grows only when an NWS warning covers your spot.
+            String here=renderer.warningHere();
+            Row.Builder line=new Row.Builder().setTitle(here!=null?"⚠ "+here:
+                nationwide?"Nationwide radar":"Radar · "+chosen.id);
+            if(here!=null)line.addText("You are inside this NWS warning area. Follow official guidance.");
+            Pane status=new Pane.Builder().addRow(line.build()).build();
             PaneTemplate pane=new PaneTemplate.Builder(status).build();
             ActionStrip controls=new ActionStrip.Builder()
                 .addAction(new Action.Builder(Action.PAN).setIcon(mapIcon("↔")).build())
@@ -753,6 +760,29 @@ public final class NewsWaveCarService extends CarAppService {
                 map.state(o.toString());
             }catch(org.json.JSONException ignored){}
         }
+        /** Event name of a warning polygon covering the driver, or null. */
+        String warningHere(){
+            WeatherWarningOverlay.Snapshot snap=warnings;
+            Double la,lo;synchronized(lock){la=userLat;lo=userLon;}
+            if(snap==null||la==null||lo==null||!warningsOn)return null;
+            String best=null;int bestRank=99;
+            for(WeatherWarningOverlay.Area area:snap.areas){
+                for(double[][] ring:area.rings){
+                    boolean inside=false;
+                    for(int i=0,j=ring.length-1;i<ring.length;j=i++){
+                        double xi=ring[i][0],yi=ring[i][1],xj=ring[j][0],yj=ring[j][1];
+                        if((yi>la)!=(yj>la)&&lo<(xj-xi)*(la-yi)/(yj-yi)+xi)inside=!inside;
+                    }
+                    if(inside){
+                        int rank=area.event.startsWith("Tornado")?0:area.event.contains("Flash Flood")?1:2;
+                        if(rank<bestRank){best=area.event;bestRank=rank;}
+                        break;
+                    }
+                }
+            }
+            return best;
+        }
+        Runnable onWarnings;
         private void pushWarnings(){
             GlCarMap map=gl;WeatherWarningOverlay.Snapshot snap=warnings;
             if(map==null||!glActive||snap==null)return;
@@ -1022,6 +1052,7 @@ public final class NewsWaveCarService extends CarAppService {
             try{warningExecutor.execute(()->{
                 if(disposed)return;
                 warnings=WeatherWarningOverlay.fetch(warnings);
+                Runnable changed=onWarnings;if(changed!=null)animator.post(changed);
                 if(glActive){animator.post(this::pushWarnings);return;}
                 refresh();
             });}catch(java.util.concurrent.RejectedExecutionException ignored){}

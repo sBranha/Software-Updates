@@ -56,6 +56,20 @@ function brightenDark(){
   }catch(_){}
  }
 }
+// Buildings stand up in 3D on the street map, so driving looks like Google Maps.
+function addBuildings(){
+ if(st.style!=='road'||map.getLayer('nw-3d-buildings'))return;
+ const src=Object.keys(map.getStyle().sources||{}).find(k=>map.getSource(k).type==='vector');
+ if(!src)return;
+ for(const l of map.getStyle().layers||[])
+  if(l['source-layer']==='building'&&l.type==='fill')map.setLayoutProperty(l.id,'visibility','none');
+ const sym=(map.getStyle().layers||[]).find(l=>l.type==='symbol');
+ map.addLayer({id:'nw-3d-buildings',type:'fill-extrusion',source:src,'source-layer':'building',minzoom:14,
+  paint:{'fill-extrusion-color':'#56657a',
+   'fill-extrusion-height':['interpolate',['linear'],['zoom'],14,0,15.5,['coalesce',['get','render_height'],8]],
+   'fill-extrusion-base':['coalesce',['get','render_min_height'],0],
+   'fill-extrusion-opacity':0.88,'fill-extrusion-vertical-gradient':true}},sym?sym.id:undefined);
+}
 function firstLabelLayer(){
  if(LABEL_BEFORE[st.style])return LABEL_BEFORE[st.style];
  const layers=map.getStyle().layers||[];
@@ -68,6 +82,7 @@ function radarTiles(){
 function addOverlays(){
  if(!map.isStyleLoaded())return;
  brightenDark();
+ try{addBuildings();}catch(_){}
  const before=firstLabelLayer(),r=radarTiles();radarKey=r.key;
  if(!map.getSource('radar'))map.addSource('radar',{type:'raster',tiles:[r.url],tileSize:512,attribution:'Weather NOAA/NWS'});
  if(!map.getLayer('radar'))map.addLayer({id:'radar',type:'raster',source:'radar',
@@ -90,7 +105,7 @@ function camera(animate){
   marker.setLngLat([st.user.lon,st.user.lat]);arrow.style.display='';
   const heading=Number.isFinite(st.user.heading)?st.user.heading:map.getBearing();
   marker.setRotation(st.persp?0:heading);
-  map.easeTo({center:[st.user.lon,st.user.lat],bearing:st.persp?heading:0,pitch:st.persp?55:0,
+  map.easeTo({center:[st.user.lon,st.user.lat],bearing:st.persp?heading:0,pitch:st.persp?60:0,
    padding:{top:st.persp?h*0.34:0,bottom:0,left:0,right:0},duration:animate?900:0,easing:t=>t});
  }else{
   if(st.user){marker.setLngLat([st.user.lon,st.user.lat]);arrow.style.display='';
@@ -113,7 +128,7 @@ window.nw={
     // "Back to me": one combined move (separate moves cancel each other).
     const h=map.getContainer().clientHeight,heading=Number.isFinite(st.user.heading)?st.user.heading:0;
     marker.setLngLat([st.user.lon,st.user.lat]);arrow.style.display='';
-    map.easeTo({center:[st.user.lon,st.user.lat],zoom:cmd.z,bearing:st.persp?heading:0,pitch:st.persp?55:0,
+    map.easeTo({center:[st.user.lon,st.user.lat],zoom:cmd.z,bearing:st.persp?heading:0,pitch:st.persp?60:0,
      padding:{top:st.persp?h*0.34:0,bottom:0,left:0,right:0},duration:900});
     return;
    }
@@ -147,7 +162,7 @@ try{
  if(map)return;
  if(typeof maplibregl!=='object')throw new Error('map engine missing');
  const start=st.user?[st.user.lon,st.user.lat]:[-86.6,34.7];
- map=new maplibregl.Map({container:'map',style:STYLES[styleName]||STYLES.road,center:start,zoom:15,pitch:st.persp?55:0,
+ map=new maplibregl.Map({container:'map',style:STYLES[styleName]||STYLES.road,center:start,zoom:15,pitch:st.persp?60:0,
   bearing:st.persp&&st.user&&Number.isFinite(st.user.heading)?st.user.heading:0,
   interactive:false,attributionControl:{compact:false},fadeDuration:150,maxPitch:60});
  styleShown=styleName;

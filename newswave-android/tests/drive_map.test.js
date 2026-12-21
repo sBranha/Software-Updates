@@ -39,7 +39,7 @@ assert.ok(car.includes('float anchorX=w*.5f,anchorY=auto?h*.67f:h*.5f'),'Show mo
 assert.ok(car.includes('canvas.rotate(-degrees,anchorX,anchorY)'),'Heading-up map orientation remains');
 assert.ok(car.includes('tilt.setPolyToPoly'),'3D perspective remains enabled');
 assert.ok(!car.includes('setTitle("Map")'),'Remove redundant Map label');
-assert.ok(car.includes('Pane status=new Pane.Builder()')&&car.includes('.addRow(new Row.Builder().setTitle(nationwide?"Nationwide radar"'),'Car weather pane must retain a real row to avoid host crash');
+assert.ok(car.includes('Pane status=new Pane.Builder()')&&car.includes('Pane status=new Pane.Builder().addRow(line.build())'),'Car weather pane must retain a real row to avoid host crash');
 assert.ok(!car.includes('Pane status=new Pane.Builder().build()'),'Never build an empty weather pane');
 assert.ok(html.includes('controls-hidden')&&html.includes('revealControls()'),'Phone map must auto-hide its controls');
 assert.ok(html.includes('},15000);'),'Phone map auto-hide delay should be 15 seconds');
@@ -79,6 +79,6 @@ assert.ok(radio.includes('SOFT_INPUT_STATE_ALWAYS_HIDDEN'),
   'Keyboard must not obscure station results when entering radio page');
 assert.ok(radio.includes('station.stream.equals(playing.stream)'),
   'Saved station stop button must match by stream address');
-assert.ok(build.includes("versionCode 59"));
-assert.ok(build.includes("versionName '0.7.24'"));
+assert.ok(build.includes("versionCode 60"));
+assert.ok(build.includes("versionName '0.7.25'"));
 console.log("NewsWire Ford-inspired 3D drive map, GPS, privacy, heading and Android Auto contracts PASS");
