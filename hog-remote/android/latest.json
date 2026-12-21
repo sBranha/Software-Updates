@@ -1,9 +1,9 @@
 {
-  "version": "0.3.4",
-  "publishedAt": "2026-12-21T18:16:47Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/hog-remote/android/Hog-Remote-Android-0.3.4.apk",
-  "sha256": "0553a71c85478132f9ec2790860a42da41e1a2367381874a25efaab4abc73073",
-  "size": 1236762,
-  "test": true,
-  "notes": "Addresses are Admin-only: the Hog's IP and ports and this computer's address no longer go to every screen on the Wi-Fi; they show only in Admin after the admin PIN."
+  "version": "0.3.5",
+  "publishedAt": "2026-12-21T20:02:13Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/hog-remote/android/Hog-Remote-Android-0.3.5.apk",
+  "sha256": "1b599d8bdf371579dd6c0d1aaee2536c3a1df75e6d018ef358c83cfa77198c7e",
+  "size": 1377182,
+  "test": false,
+  "notes": "Build scenes with sliders, like WING Easy Mode: tap a card, pick the lights, slide the levels. New Wednesday Morning Prayer picture. Updates is at the top of Admin."
 }

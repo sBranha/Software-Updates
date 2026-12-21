@@ -1,9 +1,9 @@
 {
-  "version": "0.3.4",
-  "publishedAt": "2026-12-21T18:16:47Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/hog-remote/windows/Hog-Remote-Setup-0.3.4.exe",
-  "sha256": "f5fd157087c391046dbeca6882e4a2393f4de8b473592d41e29be0584ebb2032",
-  "size": 79588348,
-  "test": true,
-  "notes": "Addresses are Admin-only: the Hog's IP and ports and this computer's address no longer go to every screen on the Wi-Fi; they show only in Admin after the admin PIN."
+  "version": "0.3.5",
+  "publishedAt": "2026-12-21T20:02:13Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/hog-remote/windows/Hog-Remote-Setup-0.3.5.exe",
+  "sha256": "fe4a71fd65030a71ca6c70ea5e484231f10ecc2db5f7f3631f60ee91c5161ca9",
+  "size": 79728171,
+  "test": false,
+  "notes": "Build scenes with sliders, like WING Easy Mode: tap a card, pick the lights, slide the levels. New Wednesday Morning Prayer picture. Updates is at the top of Admin."
 }
