@@ -156,7 +156,7 @@ public final class NewsWaveCarService extends CarAppService {
         RadarScreen(CarContext context){
             super(context);
             news=new CarNewsControl(context,()->{Screen shown=newsView;if(shown!=null)shown.invalidate();});
-            renderer=new RadarRenderer(context.getCacheDir());
+            renderer=new RadarRenderer(context,context.getCacheDir());
             stations=readStations(context);
             String old=context.getSharedPreferences("newswave-car",Context.MODE_PRIVATE).getString("station","KHTX");
             chosen=find(old);
@@ -704,12 +704,90 @@ public final class NewsWaveCarService extends CarAppService {
         private static final String USER_AGENT="NewsWire/0.7.20 (+https://github.com/sBranha/Software-Updates)";
         private static final long ROAD_CACHE_MS=7L*24*60*60*1000;
         private final File roadCacheDir;
-        RadarRenderer(File cacheRoot){
+        RadarRenderer(Context context,File cacheRoot){
+            this.context=context;
             roadCacheDir=new File(cacheRoot,"newswire-road-tiles-v2");
             if(!roadCacheDir.isDirectory() && !roadCacheDir.mkdirs())
                 Log.w(LOG,"Road tile cache unavailable");
         }
         private volatile boolean disposed=false;
+        private final Context context;
+
+        // ---- Vector (GPU) map: smooth like WeatherWise; classic bitmap map is the fallback ----
+        private GlCarMap gl;
+        private volatile boolean glActive=false,glFailed=false;
+        private int cmdId=0;private double cmdLat=Double.NaN,cmdLon=Double.NaN;private int cmdZoom=-1;
+        /** Remember a one-off camera move for the vector map (MapLibre zoom = classic zoom - 1). */
+        private void command(int classicZoom,double lat,double lon){
+            synchronized(lock){cmdId++;cmdZoom=classicZoom;cmdLat=lat;cmdLon=lon;}
+        }
+        private void pushState(){
+            GlCarMap map=gl;if(map==null||!glActive)return;
+            try{
+                org.json.JSONObject o=new org.json.JSONObject();
+                synchronized(lock){
+                    o.put("style",mapStyle);o.put("persp",perspective3d);o.put("follow",followGps);
+                    o.put("warnOn",warningsOn);
+                    if(userLat!=null&&userLon!=null){
+                        org.json.JSONObject u=new org.json.JSONObject();
+                        u.put("lat",userLat);u.put("lon",userLon);
+                        if(userBearing!=null)u.put("heading",(double)userBearing);
+                        o.put("user",u);
+                    }
+                    org.json.JSONObject r=new org.json.JSONObject();
+                    r.put("national",usa);r.put("station",station.id);r.put("product",product);
+                    o.put("radar",r);
+                    if(cmdId>0){
+                        org.json.JSONObject c=new org.json.JSONObject();
+                        c.put("id",cmdId);c.put("z",Math.max(2,cmdZoom-1));
+                        if(!Double.isNaN(cmdLat)){c.put("lat",cmdLat);c.put("lon",cmdLon);}
+                        o.put("cmd",c);
+                    }
+                }
+                map.state(o.toString());
+            }catch(org.json.JSONException ignored){}
+        }
+        private void pushWarnings(){
+            GlCarMap map=gl;WeatherWarningOverlay.Snapshot snap=warnings;
+            if(map==null||!glActive||snap==null)return;
+            try{
+                org.json.JSONArray features=new org.json.JSONArray();
+                for(WeatherWarningOverlay.Area area:snap.areas){
+                    org.json.JSONArray polygons=new org.json.JSONArray();
+                    for(double[][] ring:area.rings){
+                        org.json.JSONArray coords=new org.json.JSONArray();
+                        for(double[] point:ring)coords.put(new org.json.JSONArray().put(point[0]).put(point[1]));
+                        polygons.put(new org.json.JSONArray().put(coords));
+                    }
+                    org.json.JSONObject feature=new org.json.JSONObject()
+                        .put("type","Feature")
+                        .put("properties",new org.json.JSONObject()
+                            .put("color",String.format(Locale.US,"#%06X",0xFFFFFF&area.outline))
+                            .put("event",area.event))
+                        .put("geometry",new org.json.JSONObject().put("type","MultiPolygon").put("coordinates",polygons));
+                    features.put(feature);
+                }
+                map.warnings(new org.json.JSONObject().put("type","FeatureCollection").put("features",features).toString());
+            }catch(org.json.JSONException ignored){}
+        }
+        private void startVectorMap(SurfaceContainer c){
+            if(glFailed||gl!=null)return;
+            GlCarMap map=new GlCarMap(context,new GlCarMap.Listener(){
+                @Override public void ready(){glActive=true;pushState();pushWarnings();}
+                @Override public void failed(String reason){
+                    // Keep driving with the classic map for the rest of this car session.
+                    glFailed=true;glActive=false;gl=null;
+                    synchronized(lock){revision++;}
+                    display();refresh();
+                }
+            });
+            gl=map;
+            if(!map.start(c.getSurface(),c.getWidth(),c.getHeight(),c.getDpi())){gl=null;glFailed=true;}
+        }
+        private void stopVectorMap(){
+            GlCarMap map=gl;gl=null;glActive=false;
+            if(map!=null)map.release();
+        }
         private final ExecutorService executor=Executors.newSingleThreadExecutor();
         private final ExecutorService tileWorkers=Executors.newFixedThreadPool(6);
         private final ExecutorService warningExecutor=Executors.newSingleThreadExecutor();
@@ -793,6 +871,7 @@ public final class NewsWaveCarService extends CarAppService {
                 followGps=false;manualLat=s.lat;manualLon=s.lon;
                 zoom=7;
             }
+            command(7,s.lat,s.lon);
             refresh();
         }
         void recenter(){
@@ -802,6 +881,7 @@ public final class NewsWaveCarService extends CarAppService {
                 // Keep manual zoom-out available for wider radar coverage.
                 zoom=DRIVE_ZOOM;
             }
+            command(DRIVE_ZOOM,Double.NaN,Double.NaN);
             refresh();
         }
         void zoomIn(){setZoom(1);}
@@ -859,6 +939,7 @@ public final class NewsWaveCarService extends CarAppService {
             animator.postDelayed(deferredRender,260);
         }
         private void setZoom(int delta){
+            if(glActive&&gl!=null){gl.zoomBy(delta);return;}
             synchronized(lock){
                 int next=Math.max(3,Math.min(17,zoom+delta));
                 if(next==zoom)return;
@@ -869,6 +950,7 @@ public final class NewsWaveCarService extends CarAppService {
         }
         @Override public void onScale(float x,float y,float factor){
             if(!Float.isFinite(factor)||factor<=0)return;
+            if(glActive&&gl!=null){gl.scaleBy(factor,x,y);return;}
             synchronized(lock){
                 // Keep the live pinch inside the zoom limits.
                 double min=Math.pow(2,3-zoom),max=Math.pow(2,17-zoom);
@@ -880,7 +962,19 @@ public final class NewsWaveCarService extends CarAppService {
             animator.removeCallbacks(commitPinch);
             animator.postDelayed(commitPinch,180);
         }
+        @Override public void onFling(float vx,float vy){
+            if(glActive&&gl!=null){
+                synchronized(lock){followGps=false;}
+                pushState();gl.fling(vx,vy);
+            }
+        }
         @Override public void onScroll(float dx,float dy){
+            if(glActive&&gl!=null){
+                boolean wasFollowing;synchronized(lock){wasFollowing=followGps;followGps=false;}
+                if(wasFollowing)pushState();
+                gl.panBy(dx,dy);
+                return;
+            }
             synchronized(lock){
                 int z=zoom;
                 double centerLat=followGps&&userLat!=null?userLat:
@@ -921,6 +1015,7 @@ public final class NewsWaveCarService extends CarAppService {
             try{warningExecutor.execute(()->{
                 if(disposed)return;
                 warnings=WeatherWarningOverlay.fetch(warnings);
+                if(glActive){animator.post(this::pushWarnings);return;}
                 refresh();
             });}catch(java.util.concurrent.RejectedExecutionException ignored){}
 
@@ -930,14 +1025,17 @@ public final class NewsWaveCarService extends CarAppService {
             synchronized(lock){
                 station=s;product=p;usa=national;
                 // Switching nearest radar stations must not zoom a moving map out.
+                int before=zoom;
                 if(!followGps && national && zoom>5)zoom=4;
                 if(!followGps && !national && zoom<5)zoom=7;
                 revision++;
+                if(zoom!=before){cmdId++;cmdZoom=zoom;cmdLat=Double.NaN;cmdLon=Double.NaN;}
             }
             refresh();
         }
         void close(){
             synchronized(lock){disposed=true;revision++;surface=null;}
+            stopVectorMap();
             animator.removeCallbacksAndMessages(null);
             wideExecutor.shutdownNow();
             executor.shutdownNow();tileWorkers.shutdownNow();warningExecutor.shutdownNow();
@@ -945,6 +1043,7 @@ public final class NewsWaveCarService extends CarAppService {
         void refresh(){
             if(disposed)return;
             fetchWarningsIfDue();
+            if(glActive){pushState();return;}
             final Station s;final String p;final boolean national;final int rev,w,h,z;
             final boolean auto,drawWarnings,tiltRoads;
             final String selectedStyle;
@@ -968,9 +1067,12 @@ public final class NewsWaveCarService extends CarAppService {
         }
         @Override public void onSurfaceAvailable(@NonNull SurfaceContainer c){
             synchronized(lock){if(disposed)return;surface=c.getSurface();width=c.getWidth();height=c.getHeight();}
+            startVectorMap(c);
+            if(gl!=null)return; // the vector map owns the surface now
             display();refresh();
         }
         @Override public void onSurfaceDestroyed(@NonNull SurfaceContainer c){
+            stopVectorMap();
             synchronized(lock){surface=null;}
             // The Surface belongs to the car host. Do not retain it after destruction.
         }
@@ -1450,6 +1552,7 @@ public final class NewsWaveCarService extends CarAppService {
             synchronized(surfaceLock){displayLocked();}
         }
         private void displayLocked(){
+            if(gl!=null)return; // vector map is drawing on this surface
             Bitmap bitmap;Surface sf;
             synchronized(lock){sf=surface;bitmap=finished;}
             if(sf==null||!sf.isValid())return;
