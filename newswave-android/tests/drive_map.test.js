@@ -79,6 +79,6 @@ assert.ok(radio.includes('SOFT_INPUT_STATE_ALWAYS_HIDDEN'),
   'Keyboard must not obscure station results when entering radio page');
 assert.ok(radio.includes('station.stream.equals(playing.stream)'),
   'Saved station stop button must match by stream address');
-assert.ok(build.includes("versionCode 54"));
-assert.ok(build.includes("versionName '0.7.19'"));
+assert.ok(build.includes("versionCode 55"));
+assert.ok(build.includes("versionName '0.7.20'"));
 console.log("NewsWire Ford-inspired 3D drive map, GPS, privacy, heading and Android Auto contracts PASS");

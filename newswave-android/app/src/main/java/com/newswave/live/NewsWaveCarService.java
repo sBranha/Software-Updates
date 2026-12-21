@@ -701,7 +701,7 @@ public final class NewsWaveCarService extends CarAppService {
     }
 
     private static final class RadarRenderer implements SurfaceCallback {
-        private static final String USER_AGENT="NewsWire/0.7.18 (+https://github.com/sBranha/Software-Updates)";
+        private static final String USER_AGENT="NewsWire/0.7.20 (+https://github.com/sBranha/Software-Updates)";
         private static final long ROAD_CACHE_MS=7L*24*60*60*1000;
         private final File roadCacheDir;
         RadarRenderer(File cacheRoot){
@@ -718,7 +718,6 @@ public final class NewsWaveCarService extends CarAppService {
         private boolean warningsOn=true;
         private boolean followGps=true;
         private double manualLat=Double.NaN,manualLon=Double.NaN;
-        private float scaleAccum=1f;
         private static final int DRIVE_ZOOM=17; // User screenshot #3: tight nearby streets/turns; two zoom steps closer than v0.7.12.
         private int zoom=DRIVE_ZOOM; // Close, heading-up 3D driving follow view by default.
         private int lastDisplayedZoom=DRIVE_ZOOM;
@@ -807,57 +806,75 @@ public final class NewsWaveCarService extends CarAppService {
         }
         void zoomIn(){setZoom(1);}
         void zoomOut(){setZoom(-1);}
+
+        // ---- Smooth zoom (WeatherWise-style) ----
+        // The last fully drawn map is scaled on screen right away and glides to the
+        // new size, then sharp tiles and radar for the new zoom replace it. Pinch
+        // follows the fingers continuously and snaps to the nearest level on release.
+        private final android.os.Handler animator=new android.os.Handler(android.os.Looper.getMainLooper());
+        private volatile float shownScale=1f;   // on-screen scale of `finished`
+        private float pinchScale=1f;            // live, uncommitted pinch factor
+        private long animationStart;private float animationFrom=1f,animationTo=1f;
+        private static final long ZOOM_ANIMATION_MS=240;
+        private final Runnable animationFrame=new Runnable(){
+            @Override public void run(){
+                if(disposed)return;
+                float t=Math.min(1f,(android.os.SystemClock.uptimeMillis()-animationStart)/(float)ZOOM_ANIMATION_MS);
+                float eased=1f-(1f-t)*(1f-t)*(1f-t); // ease-out cubic
+                // Interpolate in log space so zoom in and out feel equally even.
+                shownScale=(float)Math.exp(Math.log(animationFrom)+(Math.log(animationTo)-Math.log(animationFrom))*eased);
+                display();
+                if(t<1f)animator.postDelayed(this,16);
+            }
+        };
+        private final Runnable commitPinch=new Runnable(){
+            @Override public void run(){
+                int delta;
+                synchronized(lock){
+                    delta=(int)Math.round(Math.log(pinchScale)/Math.log(2));
+                    pinchScale=1f;
+                    zoom=Math.max(3,Math.min(17,zoom+delta));
+                }
+                animateToCurrentZoom();
+                scheduleRender();
+            }
+        };
+        private final Runnable deferredRender=this::refresh;
+        private float targetScale(){
+            synchronized(lock){return (float)Math.pow(2,zoom-lastDisplayedZoom)*pinchScale;}
+        }
+        private void animateToCurrentZoom(){
+            animator.removeCallbacks(animationFrame);
+            animationFrom=shownScale;animationTo=targetScale();
+            animationStart=android.os.SystemClock.uptimeMillis();
+            animator.post(animationFrame);
+        }
+        /** Several quick taps or a pinch download tiles once, for the final zoom. */
+        private void scheduleRender(){
+            animator.removeCallbacks(deferredRender);
+            animator.postDelayed(deferredRender,260);
+        }
         private void setZoom(int delta){
-            final int next;
             synchronized(lock){
-                next=Math.max(3,Math.min(17,zoom+delta));
+                int next=Math.max(3,Math.min(17,zoom+delta));
                 if(next==zoom)return;
                 zoom=next;
             }
-            // Give immediate visual feedback from the existing map image rather
-            // than waiting for tile + NOAA radar network downloads to finish.
-            previewZoom();
-            refresh();
-        }
-        private void previewZoom(){
-            final Bitmap previous;
-            final int oldZoom,newZoom;
-            synchronized(lock){
-                previous=finished;
-                oldZoom=lastDisplayedZoom;
-                newZoom=zoom;
-            }
-            if(previous==null || previous.isRecycled() || Math.abs(newZoom-oldZoom)>4)return;
-            double scale=Math.pow(2,newZoom-oldZoom);
-            if(scale==1.)return;
-            int w=previous.getWidth(),h=previous.getHeight();
-            // Large Android Auto surfaces plus rapid pinch gestures can
-            // exhaust memory if we allocate an unbounded preview bitmap.
-            if(w<=0||h<=0||(long)w*h>4_000_000L)return;
-            try{
-                Bitmap provisional=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
-                Canvas canvas=new Canvas(provisional);
-                canvas.drawColor(Color.rgb(13,26,39));
-                android.graphics.Matrix matrix=new android.graphics.Matrix();
-                final boolean isFollowing;
-                synchronized(lock){isFollowing=followGps;}
-                matrix.setScale((float)scale,(float)scale,w/2f,
-                                isFollowing?h*.67f:h/2f);
-                canvas.drawBitmap(previous,matrix,new Paint(Paint.FILTER_BITMAP_FLAG));
-                synchronized(lock){finished=provisional;}
-                display();
-            }catch(OutOfMemoryError memory){
-                Log.w(LOG,"Car zoom preview skipped due to memory pressure");
-                // The actual tiles will still render through refresh().
-            }
+            animateToCurrentZoom();
+            scheduleRender();
         }
         @Override public void onScale(float x,float y,float factor){
-            // Host supplies a relative gesture scaling factor. Some hosts issue
-            // small increments instead of a single large value; accumulate them.
             if(!Float.isFinite(factor)||factor<=0)return;
-            scaleAccum*=factor;
-            if(scaleAccum>=1.30f){setZoom(1);scaleAccum=1f;}
-            else if(scaleAccum<=0.77f){setZoom(-1);scaleAccum=1f;}
+            synchronized(lock){
+                // Keep the live pinch inside the zoom limits.
+                double min=Math.pow(2,3-zoom),max=Math.pow(2,17-zoom);
+                pinchScale=(float)Math.max(min,Math.min(max,pinchScale*factor));
+            }
+            animator.removeCallbacks(animationFrame);
+            shownScale=targetScale();
+            display();
+            animator.removeCallbacks(commitPinch);
+            animator.postDelayed(commitPinch,180);
         }
         @Override public void onScroll(float dx,float dy){
             synchronized(lock){
@@ -917,6 +934,7 @@ public final class NewsWaveCarService extends CarAppService {
         }
         void close(){
             synchronized(lock){disposed=true;revision++;surface=null;}
+            animator.removeCallbacksAndMessages(null);
             executor.shutdownNow();tileWorkers.shutdownNow();warningExecutor.shutdownNow();
         }
         void refresh(){
@@ -927,8 +945,11 @@ public final class NewsWaveCarService extends CarAppService {
             final String selectedStyle;
             final double mLat,mLon;
             synchronized(lock){
-                s=station;p=product;national=usa;rev=++revision;
+                s=station;p=product;rev=++revision;
                 w=width;h=height;z=zoom;
+                // One station covers ~140 miles. Zoomed out to a region or the whole
+                // country, a single-station image is a small square; use the mosaic.
+                national=usa||z<=6;
                 auto=followGps;drawWarnings=warningsOn;tiltRoads=perspective3d;
                 mLat=manualLat;mLon=manualLon;
                 selectedStyle=mapStyle;
@@ -1232,16 +1253,22 @@ public final class NewsWaveCarService extends CarAppService {
                 double west=lon(mapLeft,z),east=lon(mapLeft+mapWidth,z);
                 double north=lat(mapTop,z),south=lat(mapTop+mapHeight,z);
                 String bbox=String.format(Locale.US,"%.6f,%.6f,%.6f,%.6f",west,south,east,north);
+                // Map tiles are Web Mercator; request radar in the same projection so it
+                // lines up (a lat/long image drifts more the farther out you zoom).
+                double world=256.0*(1<<z),half=20037508.342789244;
+                String mercator=String.format(Locale.US,"%.2f,%.2f,%.2f,%.2f",
+                    mapLeft/world*2*half-half,half-(mapTop+mapHeight)/world*2*half,
+                    (mapLeft+mapWidth)/world*2*half-half,half-mapTop/world*2*half);
                 String url;
                 if(national){
                     url="https://mapservices.weather.noaa.gov/eventdriven/rest/services/radar/radar_base_reflectivity/MapServer/export"
-                       +"?bbox="+bbox+"&bboxSR=4326&imageSR=4326&size="+mapWidth+","+mapHeight
+                       +"?bbox="+mercator+"&bboxSR=3857&imageSR=3857&size="+mapWidth+","+mapHeight
                        +"&format=png32&transparent=true&layers=show%3A0&f=image";
                 }else{
                     String id=s.id.toLowerCase(Locale.US);
                     url="https://opengeo.ncep.noaa.gov/geoserver/"+id+"/ows?service=WMS"
                        +"&version=1.1.1&request=GetMap&layers="+id+"_"+p.toLowerCase(Locale.US)
-                       +"&styles=&srs=EPSG%3A4326&bbox="+bbox
+                       +"&styles=&srs=EPSG%3A3857&bbox="+mercator
                        +"&width="+mapWidth+"&height="+mapHeight
                        +"&format=image%2Fpng&transparent=true";
                 }
@@ -1366,6 +1393,7 @@ public final class NewsWaveCarService extends CarAppService {
                     if(rev!=revision){out.recycle();return;}
                     finished=out;
                     lastDisplayedZoom=z;
+                    shownScale=(float)Math.pow(2,zoom-z)*pinchScale;
                     lastDisplayedLat=centerLat;
                     lastDisplayedLon=centerLon;
                 }
@@ -1383,7 +1411,18 @@ public final class NewsWaveCarService extends CarAppService {
             try{
                 c=sf.lockCanvas(null);
                 c.drawColor(Color.rgb(13,26,39));
-                if(bitmap!=null)c.drawBitmap(bitmap,null,new Rect(0,0,c.getWidth(),c.getHeight()),new Paint(Paint.FILTER_BITMAP_FLAG));
+                if(bitmap!=null){
+                    float scale=shownScale;
+                    if(Math.abs(scale-1f)<0.001f)
+                        c.drawBitmap(bitmap,null,new Rect(0,0,c.getWidth(),c.getHeight()),new Paint(Paint.FILTER_BITMAP_FLAG));
+                    else {
+                        boolean following;synchronized(lock){following=followGps;}
+                        android.graphics.Matrix m=new android.graphics.Matrix();
+                        m.setScale(c.getWidth()/(float)bitmap.getWidth(),c.getHeight()/(float)bitmap.getHeight());
+                        m.postScale(scale,scale,c.getWidth()/2f,following?c.getHeight()*.67f:c.getHeight()/2f);
+                        c.drawBitmap(bitmap,m,new Paint(Paint.FILTER_BITMAP_FLAG));
+                    }
+                }
                 else {Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);p.setColor(Color.WHITE);p.setTextSize(30);c.drawText("Loading NOAA radar…",30,75,p);}
             }catch(Exception e){Log.w(LOG,"Car surface not ready",e);}
             finally{if(c!=null){try{sf.unlockCanvasAndPost(c);}catch(Exception ignored){}}}

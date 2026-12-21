@@ -52,7 +52,7 @@ jobs:
           radio=(root/"NewsRadioActivity.java").read_text()
           voice=(root/"DrivingAlertSpeaker.java").read_text()
           directory=(root/"NoaaRadioDirectory.java").read_text()
-          assert "versionCode 54" in build and "versionName '0.7.19'" in build
+          assert "versionCode 55" in build and "versionName '0.7.20'" in build
           assert "applicationId 'com.newswire.live'" in build
           for term in ('LOCAL NEWS','NATIONAL NEWS','dashboardGroup','renderNationalNews','nationalHeadlines()',
                        'LIVE SATELLITE MAP','EMERGENCY CENTER','NEWSWIRE RADIO'):
@@ -176,22 +176,22 @@ jobs:
       - name: Verify archive integrity and package files
         run: |
           set -euo pipefail
-          cp newswave-android/app/build/outputs/apk/debug/app-debug.apk NewsWire-v0.7.19-TEST.apk
-          cp newswave-android/app/build/outputs/bundle/release/app-release.aab NewsWire-v0.7.19-UNSIGNED.aab
-          test -s NewsWire-v0.7.19-TEST.apk
-          test -s NewsWire-v0.7.19-UNSIGNED.aab
-          echo "AAB size bytes: $(stat -c %s NewsWire-v0.7.19-UNSIGNED.aab)"
-          unzip -t NewsWire-v0.7.19-TEST.apk >/dev/null
-          unzip -l NewsWire-v0.7.19-TEST.apk | grep 'assets/drive_map.html'
-          unzip -l NewsWire-v0.7.19-TEST.apk | grep 'assets/maplibre-gl.js'
-          unzip -t NewsWire-v0.7.19-UNSIGNED.aab >/dev/null
-          sha256sum NewsWire-v0.7.19-TEST.apk NewsWire-v0.7.19-UNSIGNED.aab > SHA256SUMS.txt
+          cp newswave-android/app/build/outputs/apk/debug/app-debug.apk NewsWire-v0.7.20-TEST.apk
+          cp newswave-android/app/build/outputs/bundle/release/app-release.aab NewsWire-v0.7.20-UNSIGNED.aab
+          test -s NewsWire-v0.7.20-TEST.apk
+          test -s NewsWire-v0.7.20-UNSIGNED.aab
+          echo "AAB size bytes: $(stat -c %s NewsWire-v0.7.20-UNSIGNED.aab)"
+          unzip -t NewsWire-v0.7.20-TEST.apk >/dev/null
+          unzip -l NewsWire-v0.7.20-TEST.apk | grep 'assets/drive_map.html'
+          unzip -l NewsWire-v0.7.20-TEST.apk | grep 'assets/maplibre-gl.js'
+          unzip -t NewsWire-v0.7.20-UNSIGNED.aab >/dev/null
+          sha256sum NewsWire-v0.7.20-TEST.apk NewsWire-v0.7.20-UNSIGNED.aab > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: NewsWire-v0.7.19-APK-and-UNSIGNED-AAB
+          name: NewsWire-v0.7.20-APK-and-UNSIGNED-AAB
           path: |
-            NewsWire-v0.7.19-TEST.apk
-            NewsWire-v0.7.19-UNSIGNED.aab
+            NewsWire-v0.7.20-TEST.apk
+            NewsWire-v0.7.20-UNSIGNED.aab
             SHA256SUMS.txt
             newswave-android/app/gradle.lockfile
           retention-days: 15
@@ -200,7 +200,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: NewsWire-v0.7.19-validation-reports
+          name: NewsWire-v0.7.20-validation-reports
           path: |
             newswave-android/app/build/reports/lint-results-release.*
             newswave-android/app/build/test-results/testDebugUnitTest/*.xml

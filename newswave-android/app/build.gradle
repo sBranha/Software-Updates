@@ -2,13 +2,18 @@ plugins { id 'com.android.application' }
 android {
  namespace 'com.newswave.live'
  compileSdk 36
- defaultConfig { applicationId 'com.newswire.live'; minSdk 26; targetSdk 36; versionCode 54; versionName '0.7.19' }
+ defaultConfig { applicationId 'com.newswire.live'; minSdk 26; targetSdk 36; versionCode 55; versionName '0.7.20' }
  buildTypes {
    debug {
      applicationIdSuffix '.test'
      versionNameSuffix '-test'
    }
-   release { minifyEnabled false }
+   release {
+     // Shrinks unused library code (mostly Guava) so the Play bundle stays small.
+     // NewsWire's own classes are kept whole and names are not obfuscated.
+     minifyEnabled true
+     proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+   }
  }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
  testOptions { unitTests.includeAndroidResources = true }
