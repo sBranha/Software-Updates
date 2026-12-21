@@ -1,9 +1,9 @@
 {
-  "version": "0.2.8",
-  "publishedAt": "2026-12-21T16:41:30Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/wing-easy-mode/windows/WING-Easy-Mode-Setup-0.2.8.exe",
-  "sha256": "9afd5f5c95fe146abb559e5e36054f07f4b640c88e86fdb9f7cb1859c20e9dc6",
-  "size": 79496765,
+  "version": "0.2.9",
+  "publishedAt": "2026-12-21T16:56:07Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/wing-easy-mode/windows/WING-Easy-Mode-Setup-0.2.9.exe",
+  "sha256": "99d05780bd1d7120d2c685318b668b8bb81067112a66ffa34ede82da18bc27e4",
+  "size": 79496993,
   "test": true,
-  "notes": "New \"Unmute a group\" button, and \"Also unmute these\" on mic buttons: in Admin, tap anything on the board (bus masters, DCAs, channels, mains, matrix, mute groups). Done puts it all back. Lights card removed."
+  "notes": "Closing the app puts the board back first if a mic is still on. Cleaner front page: just the buttons."
 }
