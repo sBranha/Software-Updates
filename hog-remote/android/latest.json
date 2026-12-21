@@ -1,9 +1,9 @@
 {
-  "version": "0.3.1",
-  "publishedAt": "2026-12-19T07:04:35Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/hog-remote/android/Hog-Remote-Android-0.3.1.apk",
-  "sha256": "386d212030ca17a18e9e058d808d3bbfaae3281c139e6979f705027202bfe29d",
-  "size": 1234686,
+  "version": "0.3.3",
+  "publishedAt": "2026-12-21T14:09:27Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/hog-remote/android/Hog-Remote-Android-0.3.3.apk",
+  "sha256": "333126655f7e8aa35fb95d3de4e5fe35bc853c34e1eb0ea4cbc691c24c6ab7d2",
+  "size": 1236438,
   "test": false,
-  "notes": "Load the Lights list straight from a Hog show backup (.hog4show): only patched lights are listed."
+  "notes": "Volunteers see only Scenes and Pictures until Admin is unlocked; Front Panel and the keys that change the show need the admin PIN; Looks match the Hog's Cuelist Directory; Auditorium Lights turns on the bulbs; new Wednesday Prayer scene; picture buttons can run one of your Scenes."
 }

@@ -1,9 +1,9 @@
 {
-  "version": "0.3.1",
-  "publishedAt": "2026-12-19T07:04:35Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/hog-remote/windows/Hog-Remote-Setup-0.3.1.exe",
-  "sha256": "8481b70c54cee05977e9afd0ea74da7b2594faae86d28fc4936b9cbe3249d629",
-  "size": 79586255,
+  "version": "0.3.3",
+  "publishedAt": "2026-12-21T14:09:27Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/hog-remote/windows/Hog-Remote-Setup-0.3.3.exe",
+  "sha256": "baff0b1e11f996b2935f69373dc2902e95edfd23246a7553289aacdc768858ae",
+  "size": 79587874,
   "test": false,
-  "notes": "Load the Lights list straight from a Hog show backup (.hog4show): only patched lights are listed."
+  "notes": "Volunteers see only Scenes and Pictures until Admin is unlocked; Front Panel and the keys that change the show need the admin PIN; Looks match the Hog's Cuelist Directory; Auditorium Lights turns on the bulbs; new Wednesday Prayer scene; picture buttons can run one of your Scenes."
 }
