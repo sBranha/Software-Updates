@@ -21,10 +21,6 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
-      - name: Refresh dependency locks (Guava no longer declared directly)
-        run: |
-          ./newswave-android/gradlew -p newswave-android :app:dependencies --write-locks --no-daemon > /dev/null
-          echo "=== LOCKFILE DIFF START ==="; git diff --no-color newswave-android/app/gradle.lockfile; echo "=== LOCKFILE DIFF END ==="
       - name: Verify pinned map dependencies and update station data
         run: |
           (cd newswave-android && sha256sum --check map-assets.sha256)
