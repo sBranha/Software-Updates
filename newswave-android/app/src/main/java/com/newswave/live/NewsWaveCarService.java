@@ -813,6 +813,10 @@ public final class NewsWaveCarService extends CarAppService {
         // follows the fingers continuously and snaps to the nearest level on release.
         private final android.os.Handler animator=new android.os.Handler(android.os.Looper.getMainLooper());
         private volatile float shownScale=1f;   // on-screen scale of `finished`
+        // A wider, two-levels-out map kept underneath so zooming out never shows empty space.
+        private volatile Bitmap wide;private volatile int wideZoom=-1;
+        private final ExecutorService wideExecutor=Executors.newSingleThreadExecutor();
+        private final java.util.concurrent.atomic.AtomicBoolean widePending=new java.util.concurrent.atomic.AtomicBoolean();
         private float pinchScale=1f;            // live, uncommitted pinch factor
         private long animationStart;private float animationFrom=1f,animationTo=1f;
         private static final long ZOOM_ANIMATION_MS=240;
@@ -935,6 +939,7 @@ public final class NewsWaveCarService extends CarAppService {
         void close(){
             synchronized(lock){disposed=true;revision++;surface=null;}
             animator.removeCallbacksAndMessages(null);
+            wideExecutor.shutdownNow();
             executor.shutdownNow();tileWorkers.shutdownNow();warningExecutor.shutdownNow();
         }
         void refresh(){
@@ -1133,6 +1138,11 @@ public final class NewsWaveCarService extends CarAppService {
         private void render(Station s,String p,boolean national,int rev,int w,int h,
                             int z,boolean auto,double manualLatitude,double manualLongitude,
                             boolean drawWarnings,String style,boolean perspective){
+            render(s,p,national,rev,w,h,z,auto,manualLatitude,manualLongitude,drawWarnings,style,perspective,false);
+        }
+        private void render(Station s,String p,boolean national,int rev,int w,int h,
+                            int z,boolean auto,double manualLatitude,double manualLongitude,
+                            boolean drawWarnings,String style,boolean perspective,boolean basemapOnly){
             Bitmap out=null;
             try{
                 Double gLat,gLon;Float bearing;
@@ -1238,6 +1248,29 @@ public final class NewsWaveCarService extends CarAppService {
                         pendingTiles.get(n).cancel(true);
                         Log.w(LOG,"Map tile unavailable: "+err.getMessage());
                     }
+                }
+                if(basemapOnly){
+                    canvas.restore();
+                    synchronized(lock){if(rev!=revision||tilesDrawn==0){out.recycle();return;}}
+                    // Not recycled: the screen may be drawing the old one right now.
+                    wide=out;wideZoom=z;out=null;
+                    display();
+                    return;
+                }
+                // New zoom level: show the fresh street map right away; radar follows.
+                boolean zoomChanged;synchronized(lock){zoomChanged=z!=lastDisplayedZoom;}
+                if(zoomChanged&&tilesDrawn>0){
+                    try{
+                        Bitmap early=out.copy(Bitmap.Config.ARGB_8888,false);
+                        synchronized(lock){
+                            if(rev==revision){
+                                finished=early;lastDisplayedZoom=z;
+                                shownScale=(float)Math.pow(2,zoom-z)*pinchScale;
+                            }else early.recycle();
+                        }
+                        animator.removeCallbacks(animationFrame);
+                        display();
+                    }catch(OutOfMemoryError memory){Log.w(LOG,"Early map frame skipped");}
                 }
                 // Begin loading reference tiles while the NOAA mosaic loads.
                 // Draw them only AFTER radar, so map labels remain crisp on top.
@@ -1398,12 +1431,25 @@ public final class NewsWaveCarService extends CarAppService {
                     lastDisplayedLon=centerLon;
                 }
                 display();
+                // Refresh the zoomed-out underlay for this view (few tiles, mostly cached).
+                final int wz=Math.max(3,z-2);
+                if(wz<z&&widePending.compareAndSet(false,true)){
+                    try{wideExecutor.execute(()->{
+                        try{render(s,p,national,rev,w,h,wz,auto,manualLatitude,manualLongitude,false,style,perspective,true);}
+                        finally{widePending.set(false);}
+                    });}catch(java.util.concurrent.RejectedExecutionException ignored){widePending.set(false);}
+                }
             }catch(Throwable e){
                 Log.e(LOG,"Radar rendering failed",e);
                 if(out!=null && out!=finished && !out.isRecycled())out.recycle();
             }
         }
+        private final Object surfaceLock=new Object();
+        /** Called from the animation, gesture and render threads; one at a time. */
         private void display(){
+            synchronized(surfaceLock){displayLocked();}
+        }
+        private void displayLocked(){
             Bitmap bitmap;Surface sf;
             synchronized(lock){sf=surface;bitmap=finished;}
             if(sf==null||!sf.isValid())return;
@@ -1416,10 +1462,20 @@ public final class NewsWaveCarService extends CarAppService {
                     if(Math.abs(scale-1f)<0.001f)
                         c.drawBitmap(bitmap,null,new Rect(0,0,c.getWidth(),c.getHeight()),new Paint(Paint.FILTER_BITMAP_FLAG));
                     else {
-                        boolean following;synchronized(lock){following=followGps;}
+                        boolean following;int shownZoom;synchronized(lock){following=followGps;shownZoom=lastDisplayedZoom;}
+                        float pivotX=c.getWidth()/2f,pivotY=following?c.getHeight()*.67f:c.getHeight()/2f;
+                        Bitmap under=wide;int underZoom=wideZoom;
+                        if(scale<1f&&under!=null&&!under.isRecycled()&&underZoom<shownZoom){
+                            // Fill around the shrinking picture with the wider map.
+                            float underScale=scale*(float)Math.pow(2,shownZoom-underZoom);
+                            android.graphics.Matrix u=new android.graphics.Matrix();
+                            u.setScale(c.getWidth()/(float)under.getWidth(),c.getHeight()/(float)under.getHeight());
+                            u.postScale(underScale,underScale,pivotX,pivotY);
+                            c.drawBitmap(under,u,new Paint(Paint.FILTER_BITMAP_FLAG));
+                        }
                         android.graphics.Matrix m=new android.graphics.Matrix();
                         m.setScale(c.getWidth()/(float)bitmap.getWidth(),c.getHeight()/(float)bitmap.getHeight());
-                        m.postScale(scale,scale,c.getWidth()/2f,following?c.getHeight()*.67f:c.getHeight()/2f);
+                        m.postScale(scale,scale,pivotX,pivotY);
                         c.drawBitmap(bitmap,m,new Paint(Paint.FILTER_BITMAP_FLAG));
                     }
                 }
