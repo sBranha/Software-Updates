@@ -182,7 +182,7 @@ function drawMosaic(){
  if(mosaic){map.removeLayer(mosaic);mosaic=null}
  const b=map.getBounds();const ne=b.getNorthEast(),sw=b.getSouthWest();
  const size=map.getSize();let w=Math.max(200,Math.min(1800,Math.round(size.x*window.devicePixelRatio)));let h=Math.max(200,Math.min(1800,Math.round(size.y*window.devicePixelRatio)));
- let url=mosaicUrl+'?bbox='+[sw.lng,sw.lat,ne.lng,ne.lat].join(',')+'&bboxSR=4326&imageSR=4326&size='+w+','+h+'&format=png32&transparent=true&layers=show%3A0&f=image&cache='+Math.floor(Date.now()/180000);
+ let url=mosaicUrl+'?bbox='+[sw.lng,sw.lat,ne.lng,ne.lat].join(',')+'&bboxSR=4326&imageSR=4326&size='+w+','+h+'&format=png32&transparent=true&layers=show%3A3&f=image&cache='+Math.floor(Date.now()/180000);
  mosaic=L.imageOverlay(url,b,{opacity:.76,interactive:false}).addTo(map);
  mosaic.on('error',()=>status('The national radar image could not load. Try Refresh.',true));
  if(markers)markers.eachLayer(function(layer){if(layer.bringToFront)layer.bringToFront();});

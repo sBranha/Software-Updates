@@ -1398,7 +1398,7 @@ public final class NewsWaveCarService extends CarAppService {
                 if(national){
                     url="https://mapservices.weather.noaa.gov/eventdriven/rest/services/radar/radar_base_reflectivity/MapServer/export"
                        +"?bbox="+mercator+"&bboxSR=3857&imageSR=3857&size="+mapWidth+","+mapHeight
-                       +"&format=png32&transparent=true&layers=show%3A0&f=image";
+                       +"&format=png32&transparent=true&layers=show%3A3&f=image";
                 }else{
                     String id=s.id.toLowerCase(Locale.US);
                     url="https://opengeo.ncep.noaa.gov/geoserver/"+id+"/ows?service=WMS"
