@@ -39,7 +39,7 @@ assert.ok(car.includes('float anchorX=w*.5f,anchorY=auto?h*.67f:h*.5f'),'Show mo
 assert.ok(car.includes('canvas.rotate(-degrees,anchorX,anchorY)'),'Heading-up map orientation remains');
 assert.ok(car.includes('tilt.setPolyToPoly'),'3D perspective remains enabled');
 assert.ok(!car.includes('setTitle("Map")'),'Remove redundant Map label');
-assert.ok(car.includes('.addRow(new Row.Builder().setTitle("●").build())'),'Car weather pane must retain required row to avoid host crash');
+assert.ok(car.includes('Pane status=new Pane.Builder()')&&car.includes('.addRow(new Row.Builder().setTitle(nationwide?"Nationwide radar"'),'Car weather pane must retain a real row to avoid host crash');
 assert.ok(!car.includes('Pane status=new Pane.Builder().build()'),'Never build an empty weather pane');
 assert.ok(html.includes('controls-hidden')&&html.includes('revealControls()'),'Phone map must auto-hide its controls');
 assert.ok(html.includes('},15000);'),'Phone map auto-hide delay should be 15 seconds');
