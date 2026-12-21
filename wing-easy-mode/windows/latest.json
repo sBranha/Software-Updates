@@ -1,9 +1,9 @@
 {
-  "version": "0.2.10",
-  "publishedAt": "2026-12-21T17:48:20Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/wing-easy-mode/windows/WING-Easy-Mode-Setup-0.2.10.exe",
-  "sha256": "2b270a87b75d42fc495bc95930a0200b30b88104db4b544560fa8ea320b9dc1e",
-  "size": 79498526,
+  "version": "0.2.11",
+  "publishedAt": "2026-12-21T17:57:38Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/wing-easy-mode/windows/WING-Easy-Mode-Setup-0.2.11.exe",
+  "sha256": "22cc3089471898b934f4bde697004ae92f68f9acbff5bf4f1fd79efe542a9cae",
+  "size": 79499102,
   "test": true,
-  "notes": "New Hog Remote-style look with big tiles. Buttons can set any fader to a level you choose in Admin (background music). Done puts it all back."
+  "notes": "Tap a lit tile to turn off just that one (music off keeps the mic on). Done still puts everything back."
 }
