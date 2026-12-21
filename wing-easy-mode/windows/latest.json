@@ -1,9 +1,9 @@
 {
-  "version": "0.2.7",
-  "publishedAt": "2026-12-18T13:30:29Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/wing-easy-mode/windows/WING-Easy-Mode-Setup-0.2.7.exe",
-  "sha256": "47eb3ccad6f8a1b86348359dcbe44cd785e4ba45d5c80ec31b5ed7ba53e70886",
-  "size": 79495166,
+  "version": "0.2.8",
+  "publishedAt": "2026-12-21T16:41:30Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/wing-easy-mode/windows/WING-Easy-Mode-Setup-0.2.8.exe",
+  "sha256": "9afd5f5c95fe146abb559e5e36054f07f4b640c88e86fdb9f7cb1859c20e9dc6",
+  "size": 79496765,
   "test": true,
-  "notes": "Fixes Install doing nothing on the booth computer, and adds an update log in Admin -> Updates."
+  "notes": "New \"Unmute a group\" button, and \"Also unmute these\" on mic buttons: in Admin, tap anything on the board (bus masters, DCAs, channels, mains, matrix, mute groups). Done puts it all back. Lights card removed."
 }
