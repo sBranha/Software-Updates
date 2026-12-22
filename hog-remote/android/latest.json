@@ -1,9 +1,9 @@
 {
-  "version": "0.3.5",
-  "publishedAt": "2026-12-21T20:02:13Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/hog-remote/android/Hog-Remote-Android-0.3.5.apk",
-  "sha256": "1b599d8bdf371579dd6c0d1aaee2536c3a1df75e6d018ef358c83cfa77198c7e",
-  "size": 1377182,
+  "version": "0.3.6",
+  "publishedAt": "2026-12-22T21:40:35Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/hog-remote/android/Hog-Remote-Android-0.3.6.apk",
+  "sha256": "46c4dc09e48736cb34ba31f28c0ea2202b3db2374fbf8c840bdf0b21eecc74ad",
+  "size": 1373086,
   "test": false,
-  "notes": "Build scenes with sliders, like WING Easy Mode: tap a card, pick the lights, slide the levels. New Wednesday Morning Prayer picture. Updates is at the top of Admin."
+  "notes": "Now signed with one permanent key, so updates install over each other from here on. If you have an older version on a phone, uninstall it once first."
 }
