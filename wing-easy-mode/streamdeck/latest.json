@@ -1,0 +1,9 @@
+{
+  "version": "1.0.0",
+  "publishedAt": "2026-12-22T17:24:50Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/wing-easy-mode/streamdeck/WING-Easy-Mode-StreamDeck-1.0.0.streamDeckPlugin",
+  "sha256": "6c6b98ea368d47ef57d1a9778afcd6ee00b00a881dcffee44bbc7086ab9d8a7b",
+  "size": 27790,
+  "test": false,
+  "notes": "Stream Deck buttons: put your one-tap sound buttons and a Done key on Stream Deck keys. Double-click the file to install it, then drag the keys on in the Stream Deck app."
+}

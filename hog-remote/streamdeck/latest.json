@@ -1,0 +1,9 @@
+{
+  "version": "1.0.0",
+  "publishedAt": "2026-12-22T17:24:50Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/hog-remote/streamdeck/Hog-Remote-StreamDeck-1.0.0.streamDeckPlugin",
+  "sha256": "faa68ee8a59bf5490d935e27cd5236e2b34d3fcc03b139a8dc45cff42b00d9a1",
+  "size": 55708,
+  "test": false,
+  "notes": "Stream Deck buttons: put your one-tap lighting scenes and looks on Stream Deck keys. Double-click the file to install it, then drag the keys on in the Stream Deck app."
+}
