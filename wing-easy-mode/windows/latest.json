@@ -1,9 +1,9 @@
 {
-  "version": "0.2.15",
-  "publishedAt": "2026-12-22T20:18:10Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/wing-easy-mode/windows/WING-Easy-Mode-Setup-0.2.15.exe",
-  "sha256": "164b08b713c93815e1ef413f3debe27858f909708f69a7092685438fab116e6f",
-  "size": 79506348,
+  "version": "0.2.16",
+  "publishedAt": "2026-12-22T20:40:05Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/wing-easy-mode/windows/WING-Easy-Mode-Setup-0.2.16.exe",
+  "sha256": "7c50afa85b250a8044b811ae467ed6969a0f40e85e4b71f336fad57f989453b8",
+  "size": 79506660,
   "test": true,
-  "notes": "Keep several sound boards, each with its own buttons, and bring a board's buttons over from the computer that runs it. Works from home too."
+  "notes": "For admins: bring a board's buttons over from another computer instead of building them again. Open Admin, then Sound boards, and press Find this board's buttons. It works from home with your VPN on, as long as the other computer is on with WING Easy Mode open. You can also keep several sound boards now, each with its own buttons."
 }
