@@ -1,9 +1,9 @@
 {
-  "version": "0.2.14",
-  "publishedAt": "2026-12-21T18:54:56Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/wing-easy-mode/windows/WING-Easy-Mode-Setup-0.2.14.exe",
-  "sha256": "3df662215b5bb69a51c5413699d92d78e1254feb6339ea77c300d44735146bb1",
-  "size": 79500511,
+  "version": "0.2.15",
+  "publishedAt": "2026-12-22T20:18:10Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/wing-easy-mode/windows/WING-Easy-Mode-Setup-0.2.15.exe",
+  "sha256": "164b08b713c93815e1ef413f3debe27858f909708f69a7092685438fab116e6f",
+  "size": 79506348,
   "test": true,
-  "notes": "Admin front page is now tiles like the real front page: click a card to edit it, drag to reorder, up to 24 cards."
+  "notes": "Keep several sound boards, each with its own buttons, and bring a board's buttons over from the computer that runs it. Works from home too."
 }
