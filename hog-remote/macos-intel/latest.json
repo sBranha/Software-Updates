@@ -1,0 +1,9 @@
+{
+  "version": "0.3.6",
+  "publishedAt": "2026-12-22T21:07:10Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/hog-remote/macos-intel/Hog-Remote-0.3.6-x64.dmg",
+  "sha256": "08b8d6531b04ffbdd56e7227505e93abfb7aefefa649a2682c18349820874f85",
+  "size": 92938758,
+  "test": false,
+  "notes": "The first Mac version of Hog Remote."
+}
