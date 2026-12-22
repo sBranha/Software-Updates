@@ -1,0 +1,9 @@
+{
+  "version": "0.3.1",
+  "publishedAt": "2026-12-22T21:16:49Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/wing-easy-mode/macos-intel/WING-Easy-Mode-0.3.1-x64.dmg",
+  "sha256": "dc4c7dfb513788359e8ada9369bf8459b744a867e77c2af1cf737eb950dcae46",
+  "size": 92541123,
+  "test": true,
+  "notes": "Works with the Behringer X32 and Midas M32 now, not just the WING. Add the board in Admin, then Sound boards, and give it the same buttons as another board: channels are matched by name. There's a Mac version too. iPhones and iPads can use it from Safari: the address is in Admin, under Phones and iPads."
+}

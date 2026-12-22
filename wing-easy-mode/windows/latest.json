@@ -1,9 +1,9 @@
 {
-  "version": "0.2.16",
-  "publishedAt": "2026-12-22T20:40:05Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/wing-easy-mode/windows/WING-Easy-Mode-Setup-0.2.16.exe",
-  "sha256": "7c50afa85b250a8044b811ae467ed6969a0f40e85e4b71f336fad57f989453b8",
-  "size": 79506660,
+  "version": "0.3.1",
+  "publishedAt": "2026-12-22T21:16:49Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/wing-easy-mode/windows/WING-Easy-Mode-Setup-0.3.1.exe",
+  "sha256": "11b597b105c284c2b62047243501a4401d402967162093f0975078074f562c81",
+  "size": 79514374,
   "test": true,
-  "notes": "For admins: bring a board's buttons over from another computer instead of building them again. Open Admin, then Sound boards, and press Find this board's buttons. It works from home with your VPN on, as long as the other computer is on with WING Easy Mode open. You can also keep several sound boards now, each with its own buttons."
+  "notes": "Works with the Behringer X32 and Midas M32 now, not just the WING. Add the board in Admin, then Sound boards, and give it the same buttons as another board: channels are matched by name. There's a Mac version too. iPhones and iPads can use it from Safari: the address is in Admin, under Phones and iPads."
 }
