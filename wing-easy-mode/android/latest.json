@@ -1,0 +1,9 @@
+{
+  "version": "0.3.1",
+  "publishedAt": "2026-12-22T21:20:42Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/wing-easy-mode/android/WING-Easy-Mode-Android-0.3.1.apk",
+  "sha256": "f1ef62bad489e64acc40906215562e66940631b8e50f202648079bb77549f4d7",
+  "size": 1235334,
+  "test": true,
+  "notes": "The first Android version. It talks straight to the sound board, no computer needed."
+}
