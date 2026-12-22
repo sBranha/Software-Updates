@@ -2,8 +2,8 @@
   "version": "0.3.6",
   "publishedAt": "2026-12-22T21:40:35Z",
   "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/hog-remote/android/Hog-Remote-Android-0.3.6.apk",
-  "sha256": "46c4dc09e48736cb34ba31f28c0ea2202b3db2374fbf8c840bdf0b21eecc74ad",
-  "size": 1373086,
+  "sha256": "7dafa9c97fda40bd560d7e2fed9c21b4a214c7e4e3003ca1496186b2c5c6a146",
+  "size": 1395301,
   "test": false,
   "notes": "Now signed with one permanent key, so updates install over each other from here on. If you have an older version on a phone, uninstall it once first."
 }

@@ -1,1 +1,1 @@
-46c4dc09e48736cb34ba31f28c0ea2202b3db2374fbf8c840bdf0b21eecc74ad  Hog-Remote-Android-0.3.6.apk
+7dafa9c97fda40bd560d7e2fed9c21b4a214c7e4e3003ca1496186b2c5c6a146  Hog-Remote-Android-0.3.6.apk
