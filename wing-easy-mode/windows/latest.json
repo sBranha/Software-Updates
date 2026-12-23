@@ -1,9 +1,9 @@
 {
-  "version": "0.3.1",
-  "publishedAt": "2026-12-22T21:16:49Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/wing-easy-mode/windows/WING-Easy-Mode-Setup-0.3.1.exe",
-  "sha256": "11b597b105c284c2b62047243501a4401d402967162093f0975078074f562c81",
-  "size": 79514374,
+  "version": "0.3.2",
+  "publishedAt": "2026-12-23T18:04:04Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/wing-easy-mode/windows/WING-Easy-Mode-Setup-0.3.2.exe",
+  "sha256": "16465ad00c500e7c0c60ba6467d58d2b1176127f7a2d0d841d59605890ef8e33",
+  "size": 79514984,
   "test": true,
-  "notes": "Works with the Behringer X32 and Midas M32 now, not just the WING. Add the board in Admin, then Sound boards, and give it the same buttons as another board: channels are matched by name. There's a Mac version too. iPhones and iPads can use it from Safari: the address is in Admin, under Phones and iPads."
+  "notes": "Updating goes straight to the newest version now, instead of putting in one version and then the next."
 }
