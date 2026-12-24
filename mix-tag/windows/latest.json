@@ -1,9 +1,9 @@
 {
-  "version": "0.1.5",
-  "publishedAt": "2026-12-24T04:28:42Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.5.exe",
-  "sha256": "085fb959498d72e930b76065158f00d8c653205705a5d65fce06c6fe99f9afdf",
-  "size": 82546570,
+  "version": "0.1.6",
+  "publishedAt": "2026-12-24T04:35:52Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.6.exe",
+  "sha256": "ae99141fdee01f87d051888da8a370c95161f5204cbcbcbb21634b787aecbd33",
+  "size": 82527416,
   "test": true,
-  "notes": "New names save right away. No address bar after the opening tap, a real home screen icon, a mute lock, a bigger name down the side, and a Check for updates button."
+  "notes": "The installer closes Mix Tag by itself now, so it doesn't get stuck."
 }
