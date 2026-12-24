@@ -1,9 +1,9 @@
 {
-  "version": "0.1.16",
-  "publishedAt": "2026-12-24T13:40:49Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.16.exe",
-  "sha256": "ea6c477eb9ff30e8e303947271236961eaa85c7b0fd5360760dd61f5a8d12b87",
-  "size": 82537890,
+  "version": "0.1.17",
+  "publishedAt": "2026-12-24T13:48:09Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.17.exe",
+  "sha256": "82dcf4a86e81f2327aa47434aca1fe6d62e4f5a01ccc86ad18a687584ff5e669",
+  "size": 82539585,
   "test": true,
-  "notes": "White logo on the opening page, and any name fits. No more error pop-ups."
+  "notes": "A one-word name stays on one line on the opening page."
 }
