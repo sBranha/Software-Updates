@@ -1,9 +1,9 @@
 {
-  "version": "0.1.12",
-  "publishedAt": "2026-12-24T05:48:53Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.12.exe",
-  "sha256": "6a615d94cd46028b433e73e35746dcf05d984fc5ea460ee97c27ffc4a3db4510",
-  "size": 82524227,
+  "version": "0.1.13",
+  "publishedAt": "2026-12-24T06:02:58Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.13.exe",
+  "sha256": "e12d0285cf9ad3466631bea910afe4e7dd5461c70463d84ff732d5f3b23d5937",
+  "size": 82563384,
   "test": true,
-  "notes": "Separate ears for singing, drums and everything else, and your own logo in place of the gear."
+  "notes": "Phones can install Mix Tag as a real app with no address bar, once the secure address is turned on in Admin. Full screen comes back by itself."
 }
