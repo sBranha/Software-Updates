@@ -1,9 +1,9 @@
 {
-  "version": "0.1.20",
-  "publishedAt": "2026-12-24T14:44:17Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.20.exe",
-  "sha256": "2f32bfb70a95047acf4f12301d04555fda9bcd5d2ff8fea6e1716d5bb3a6a659",
-  "size": 82592789,
+  "version": "0.1.21",
+  "publishedAt": "2026-12-24T15:01:50Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.21.exe",
+  "sha256": "7660d31eb8c25f616b682a0347203a527b307904fd4957572dac1e669cd04e3f",
+  "size": 82565512,
   "test": true,
-  "notes": "Starter mixes for singers, drums, bass, keys and guitars. The drums pack has its Drums slider back. My volume starts at 0."
+  "notes": "New singer starter mix. Me starts at 0 on every starter mix."
 }
