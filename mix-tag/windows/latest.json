@@ -1,9 +1,9 @@
 {
-  "version": "0.1.3",
-  "publishedAt": "2026-12-24T04:06:14Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.3.exe",
-  "sha256": "eb571606c5230c93166fa7f22c94e5c2fd4e0b44a5a59c0055bbc37e95bd2a66",
-  "size": 82489334,
+  "version": "0.1.4",
+  "publishedAt": "2026-12-24T04:21:45Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.4.exe",
+  "sha256": "80f819c8f816d8978516e8f99257616b4df2877c09dfc3cff52e7313a3f4b2d0",
+  "size": 82526907,
   "test": true,
-  "notes": "Adds a Check for updates button. The code for phones uses the right address, and phones show full-height sliders."
+  "notes": "No address bar after the opening tap, a real icon for the home screen, a mute lock, a bigger name down the side, and a Check for updates button."
 }
