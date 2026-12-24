@@ -1,9 +1,9 @@
 {
-  "version": "0.1.0",
-  "publishedAt": "2026-12-24T03:07:58Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.0.exe",
-  "sha256": "a66e6dbd569f314026493f87064b17413b7b88e3cd877dd0a54b9250c27d284d",
-  "size": 82524436,
+  "version": "0.1.1",
+  "publishedAt": "2026-12-24T03:40:11Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.1.exe",
+  "sha256": "9fd9e51ee43dce8dcfe6c80fd9694762c77115a4d370a573414421a48b550998",
+  "size": 82565270,
   "test": true,
-  "notes": "First test build. Only tested on a pretend board so far."
+  "notes": "On a phone you just see the sliders now. Everything else is behind the gear."
 }
