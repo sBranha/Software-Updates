@@ -1,9 +1,9 @@
 {
-  "version": "0.1.24",
-  "publishedAt": "2026-12-24T16:39:34Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.24.exe",
-  "sha256": "5688fa4bb83aa4e807d64966371d560ac707e030666a3ba0a8580ac4787c8c51",
-  "size": 82601920,
+  "version": "0.1.25",
+  "publishedAt": "2026-12-24T17:25:53Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.25.exe",
+  "sha256": "935fa3f463ca40fc9c6b90ac3e0e089f8b9a223466315c8451d9c7f416c3da74",
+  "size": 82572497,
   "test": true,
-  "notes": "Fixes Mic setup, where a gain button could change the mic next to it. The booth can also open any pack, even with nobody on it."
+  "notes": "New: Listen in. A spare pack in the booth can hear exactly what any singer hears."
 }
