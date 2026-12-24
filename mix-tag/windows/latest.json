@@ -1,9 +1,9 @@
 {
-  "version": "0.1.25",
-  "publishedAt": "2026-12-24T17:25:53Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.25.exe",
-  "sha256": "935fa3f463ca40fc9c6b90ac3e0e089f8b9a223466315c8451d9c7f416c3da74",
-  "size": 82572497,
+  "version": "0.1.26",
+  "publishedAt": "2026-12-24T19:36:22Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.26.exe",
+  "sha256": "05ab668618ddb76402d7813b92d6a8467db278a8e3bb85c3dbc40be799252f9c",
+  "size": 82616305,
   "test": true,
-  "notes": "New: Listen in. A spare pack in the booth can hear exactly what any singer hears."
+  "notes": "The web page on a computer or an iPad now looks just like the phone app."
 }
