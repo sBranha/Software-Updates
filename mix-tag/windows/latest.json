@@ -1,9 +1,9 @@
 {
-  "version": "0.1.21",
-  "publishedAt": "2026-12-24T15:01:50Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.21.exe",
-  "sha256": "7660d31eb8c25f616b682a0347203a527b307904fd4957572dac1e669cd04e3f",
-  "size": 82565512,
+  "version": "0.1.22",
+  "publishedAt": "2026-12-24T15:54:01Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.22.exe",
+  "sha256": "cdaa8e22b3d49898e3a646523d9a19310f400009accd2522941aaf263e3763fb",
+  "size": 82569703,
   "test": true,
-  "notes": "New singer starter mix. Me starts at 0 on every starter mix."
+  "notes": "On the drum and bass packs, Me is now your overall volume. Drums and Bass are their own sliders."
 }
