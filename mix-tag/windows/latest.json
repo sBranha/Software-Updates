@@ -1,9 +1,9 @@
 {
-  "version": "0.1.1",
-  "publishedAt": "2026-12-24T03:40:11Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.1.exe",
-  "sha256": "9fd9e51ee43dce8dcfe6c80fd9694762c77115a4d370a573414421a48b550998",
-  "size": 82565270,
+  "version": "0.1.2",
+  "publishedAt": "2026-12-24T03:56:12Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.2.exe",
+  "sha256": "8cc02bc26fed38f74bc758274f6ccc64e4a0575c1c698c26b2da1493e3b8e1e5",
+  "size": 82522080,
   "test": true,
-  "notes": "On a phone you just see the sliders now. Everything else is behind the gear."
+  "notes": "The code for phones uses the right address now, and you can pick it in Admin. Phones show full-height sliders with everything else down the side."
 }
