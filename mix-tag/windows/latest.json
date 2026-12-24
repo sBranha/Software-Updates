@@ -1,9 +1,9 @@
 {
-  "version": "0.1.8",
-  "publishedAt": "2026-12-24T04:53:19Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.8.exe",
-  "sha256": "6961abee205f5bedf6d1f27db76c790f1e79bb69ba9af9546d59cd76a7520368",
-  "size": 82623500,
+  "version": "0.1.9",
+  "publishedAt": "2026-12-24T05:01:48Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.9.exe",
+  "sha256": "0b20b234181ebd400ab0a9990ecbd2e43520dfe28dbf986686d871d96773f80b",
+  "size": 82527284,
   "test": true,
-  "notes": "Edit a name without losing the mix. Click somebody's name in Admin to open their sliders. Install works even when people are on packs."
+  "notes": "Editing your own name works on the phone, and phones get new screens by themselves after an update."
 }
