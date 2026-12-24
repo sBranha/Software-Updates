@@ -1,0 +1,9 @@
+{
+  "version": "0.1.0",
+  "publishedAt": "2026-12-24T03:07:58Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.0.exe",
+  "sha256": "a66e6dbd569f314026493f87064b17413b7b88e3cd877dd0a54b9250c27d284d",
+  "size": 82524436,
+  "test": true,
+  "notes": "First test build. Only tested on a pretend board so far."
+}

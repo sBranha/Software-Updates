@@ -19,3 +19,7 @@ Windows updates use `hog-remote/windows/latest.json` and the matching `Hog-Remot
 ## Easy Patch
 
 Windows updates use `easy-patch/windows/latest.json` and the matching `Easy-Patch-Setup-<version>.exe`. The app checks the sha256 before installing.
+
+## Mix Tag
+
+Windows updates use `mix-tag/windows/latest.json` and the matching `Mix-Tag-Setup-<version>.exe`. The app checks the sha256 before installing.
