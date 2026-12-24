@@ -1,9 +1,9 @@
 {
-  "version": "0.1.6",
-  "publishedAt": "2026-12-24T04:35:52Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.6.exe",
-  "sha256": "ae99141fdee01f87d051888da8a370c95161f5204cbcbcbb21634b787aecbd33",
-  "size": 82527416,
+  "version": "0.1.7",
+  "publishedAt": "2026-12-24T04:46:38Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.7.exe",
+  "sha256": "79557a509e738eab92c3bf0f43e192c82a348509666a9229d0cd889a2ecf70bf",
+  "size": 82526845,
   "test": true,
-  "notes": "The installer closes Mix Tag by itself now, so it doesn't get stuck."
+  "notes": "Click somebody's name in Admin to open their sliders. Install works even when people are on packs."
 }
