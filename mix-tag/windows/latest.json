@@ -1,9 +1,9 @@
 {
-  "version": "0.1.11",
-  "publishedAt": "2026-12-24T05:33:33Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.11.exe",
-  "sha256": "eefbad07566066394d861ed440adfb38580d6a1f8fac17fad9137af739363e2c",
-  "size": 82569478,
+  "version": "0.1.12",
+  "publishedAt": "2026-12-24T05:48:53Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.12.exe",
+  "sha256": "6a615d94cd46028b433e73e35746dcf05d984fc5ea460ee97c27ffc4a3db4510",
+  "size": 82524227,
   "test": true,
-  "notes": "Mixes can save to your website, so any computer with Mix Tag can get them. Set it up in Admin."
+  "notes": "Separate ears for singing, drums and everything else, and your own logo in place of the gear."
 }
