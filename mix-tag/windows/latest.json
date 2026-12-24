@@ -1,9 +1,9 @@
 {
-  "version": "0.1.18",
-  "publishedAt": "2026-12-24T13:57:11Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.18.exe",
-  "sha256": "8a331e7ab1677d8d663c38ea25ed40cab64e63d9db773dfeb47c6275cbc044fc",
-  "size": 82591183,
+  "version": "0.1.19",
+  "publishedAt": "2026-12-24T14:25:04Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.19.exe",
+  "sha256": "028b2547a84b3f152992544986ff7f5ccf100ae4abac1e336cde69decfb86fab",
+  "size": 82532657,
   "test": true,
-  "notes": "Long names show all the way when the phone is sideways."
+  "notes": "Mixes remember each singer and follow them to any mic. Start over puts a pack back how you got it."
 }
