@@ -1,0 +1,7 @@
+{
+  "version": "0.1.1",
+  "publishedAt": "2026-12-24T02:38:26Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/easy-patch/windows/Easy-Patch-Setup-0.1.1.exe",
+  "sha256": "1303f06182c5425cdc2afc4beb2658364c37e5b5cd2e260c309e74b3f804b380",
+  "notes": "First test build. Only tested on pretend boards so far."
+}
