@@ -1,9 +1,9 @@
 {
-  "version": "0.1.23",
-  "publishedAt": "2026-12-24T16:11:43Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.23.exe",
-  "sha256": "2eb1a7d3aac0aafa187c23bd734f5250cbaab93eda90d422f1740d63ebf39960",
-  "size": 82628613,
+  "version": "0.1.24",
+  "publishedAt": "2026-12-24T16:39:34Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.24.exe",
+  "sha256": "5688fa4bb83aa4e807d64966371d560ac707e030666a3ba0a8580ac4787c8c51",
+  "size": 82601920,
   "test": true,
-  "notes": "New in Admin: Mic setup. Gain, low cut and a meter for every input, a save of the whole in-ear rack, and a button that centers mics panned off to one side."
+  "notes": "Fixes Mic setup, where a gain button could change the mic next to it. The booth can also open any pack, even with nobody on it."
 }
