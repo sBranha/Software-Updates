@@ -1,9 +1,9 @@
 {
-  "version": "0.1.13",
-  "publishedAt": "2026-12-24T06:02:58Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.13.exe",
-  "sha256": "e12d0285cf9ad3466631bea910afe4e7dd5461c70463d84ff732d5f3b23d5937",
-  "size": 82563384,
+  "version": "0.1.14",
+  "publishedAt": "2026-12-24T06:10:59Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.14.exe",
+  "sha256": "39109fb197f0cfd81d4c0df9184baa9cc3b3550fbdd3719cfd52e561fe3148d8",
+  "size": 82647480,
   "test": true,
-  "notes": "Phones can install Mix Tag as a real app with no address bar, once the secure address is turned on in Admin. Full screen comes back by itself."
+  "notes": "Phones can install Mix Tag as a real app with no address bar, once that's turned on in Admin. Full screen comes back by itself."
 }
