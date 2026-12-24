@@ -1,9 +1,9 @@
 {
-  "version": "0.1.19",
-  "publishedAt": "2026-12-24T14:25:04Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.19.exe",
-  "sha256": "028b2547a84b3f152992544986ff7f5ccf100ae4abac1e336cde69decfb86fab",
-  "size": 82532657,
+  "version": "0.1.20",
+  "publishedAt": "2026-12-24T14:44:17Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.20.exe",
+  "sha256": "2f32bfb70a95047acf4f12301d04555fda9bcd5d2ff8fea6e1716d5bb3a6a659",
+  "size": 82592789,
   "test": true,
-  "notes": "Mixes remember each singer and follow them to any mic. Start over puts a pack back how you got it."
+  "notes": "Starter mixes for singers, drums, bass, keys and guitars. The drums pack has its Drums slider back. My volume starts at 0."
 }
