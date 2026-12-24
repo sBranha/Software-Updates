@@ -1,9 +1,9 @@
 {
-  "version": "0.1.14",
-  "publishedAt": "2026-12-24T06:10:59Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.14.exe",
-  "sha256": "39109fb197f0cfd81d4c0df9184baa9cc3b3550fbdd3719cfd52e561fe3148d8",
-  "size": 82647480,
+  "version": "0.1.15",
+  "publishedAt": "2026-12-24T13:29:08Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.15.exe",
+  "sha256": "d5c9efcddda1455ccbdc2c396dce5cd91adb8f59f687bbece91457edd10c7f7b",
+  "size": 82545603,
   "test": true,
-  "notes": "Phones can install Mix Tag as a real app with no address bar, once that's turned on in Admin. Full screen comes back by itself."
+  "notes": "Your own opening page with your logo and your team's name, set in Admin. An Install button on Android phones."
 }
