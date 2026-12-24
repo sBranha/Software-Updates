@@ -1,9 +1,9 @@
 {
-  "version": "0.1.22",
-  "publishedAt": "2026-12-24T15:54:01Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.22.exe",
-  "sha256": "cdaa8e22b3d49898e3a646523d9a19310f400009accd2522941aaf263e3763fb",
-  "size": 82569703,
+  "version": "0.1.23",
+  "publishedAt": "2026-12-24T16:11:43Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.23.exe",
+  "sha256": "2eb1a7d3aac0aafa187c23bd734f5250cbaab93eda90d422f1740d63ebf39960",
+  "size": 82628613,
   "test": true,
-  "notes": "On the drum and bass packs, Me is now your overall volume. Drums and Bass are their own sliders."
+  "notes": "New in Admin: Mic setup. Gain, low cut and a meter for every input, a save of the whole in-ear rack, and a button that centers mics panned off to one side."
 }
