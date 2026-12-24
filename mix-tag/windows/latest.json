@@ -1,9 +1,9 @@
 {
-  "version": "0.1.9",
-  "publishedAt": "2026-12-24T05:01:48Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.9.exe",
-  "sha256": "0b20b234181ebd400ab0a9990ecbd2e43520dfe28dbf986686d871d96773f80b",
-  "size": 82527284,
+  "version": "0.1.10",
+  "publishedAt": "2026-12-24T05:17:52Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.10.exe",
+  "sha256": "a95295a0b085247f9c54ffe0fcb3a899ba15b4ad0a23ec193892c0b7a657981f",
+  "size": 82624848,
   "test": true,
-  "notes": "Editing your own name works on the phone, and phones get new screens by themselves after an update."
+  "notes": "A help box that stays on top, red and yellow names, a mute lock that works everywhere, Reload their mix, and phones that stay awake."
 }
