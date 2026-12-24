@@ -1,9 +1,9 @@
 {
-  "version": "0.1.15",
-  "publishedAt": "2026-12-24T13:29:08Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.15.exe",
-  "sha256": "d5c9efcddda1455ccbdc2c396dce5cd91adb8f59f687bbece91457edd10c7f7b",
-  "size": 82545603,
+  "version": "0.1.16",
+  "publishedAt": "2026-12-24T13:40:49Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.16.exe",
+  "sha256": "ea6c477eb9ff30e8e303947271236961eaa85c7b0fd5360760dd61f5a8d12b87",
+  "size": 82537890,
   "test": true,
-  "notes": "Your own opening page with your logo and your team's name, set in Admin. An Install button on Android phones."
+  "notes": "White logo on the opening page, and any name fits. No more error pop-ups."
 }
