@@ -1,9 +1,9 @@
 {
-  "version": "0.1.10",
-  "publishedAt": "2026-12-24T05:17:52Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.10.exe",
-  "sha256": "a95295a0b085247f9c54ffe0fcb3a899ba15b4ad0a23ec193892c0b7a657981f",
-  "size": 82624848,
+  "version": "0.1.11",
+  "publishedAt": "2026-12-24T05:33:33Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.11.exe",
+  "sha256": "eefbad07566066394d861ed440adfb38580d6a1f8fac17fad9137af739363e2c",
+  "size": 82569478,
   "test": true,
-  "notes": "A help box that stays on top, red and yellow names, a mute lock that works everywhere, Reload their mix, and phones that stay awake."
+  "notes": "Mixes can save to your website, so any computer with Mix Tag can get them. Set it up in Admin."
 }
