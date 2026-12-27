@@ -1,9 +1,9 @@
 {
-  "version": "0.1.26",
-  "publishedAt": "2026-12-24T19:36:22Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.26.exe",
-  "sha256": "05ab668618ddb76402d7813b92d6a8467db278a8e3bb85c3dbc40be799252f9c",
-  "size": 82616305,
+  "version": "0.1.27",
+  "publishedAt": "2026-12-27T22:13:22Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.27.exe",
+  "sha256": "10249d1791de5e1b08079ccc9ba5663dc76b8f21b36a690fdc69b3df4c7e7ad9",
+  "size": 82652138,
   "test": true,
-  "notes": "The web page on a computer or an iPad now looks just like the phone app."
+  "notes": "Everybody has their own 4-digit PIN now. People make it the first time they sign in. If somebody forgets theirs, clear it in Admin under Names."
 }
