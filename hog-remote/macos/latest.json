@@ -1,9 +1,9 @@
 {
-  "version": "0.3.6",
-  "publishedAt": "2026-12-22T21:07:08Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/hog-remote/macos/Hog-Remote-0.3.6-arm64.dmg",
-  "sha256": "b77dd0a7626c67acb7788987db149fa2632c8321efb803a87342ae3461554e47",
-  "size": 89740403,
+  "version": "0.3.7",
+  "publishedAt": "2026-12-28T14:45:00Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/hog-remote/macos/Hog-Remote-0.3.7-arm64.dmg",
+  "sha256": "4c1055f0540273d13ac62b6c2836b0a64e0e6ff0554207773d9da0788e47e672",
+  "size": 89656694,
   "test": false,
-  "notes": "The first Mac version of Hog Remote."
+  "notes": "A scene can now start a Hog list by its number: Admin, Scenes, Hog list box."
 }
