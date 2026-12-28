@@ -1,9 +1,9 @@
 {
-  "version": "0.1.31",
-  "publishedAt": "2026-12-28T01:05:00Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.31.exe",
-  "sha256": "6405779029fd43a87f032b423a47bbfd2151b4a3387f16f4c4049a5acecd9e3d",
-  "size": 82551290,
+  "version": "0.1.32",
+  "publishedAt": "2026-12-28T01:13:58Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.32.exe",
+  "sha256": "e5e4f4f6abba3a6ef0165ef875f8a25ef9a714a7ca30fe8e4ad164b7fe19a8d1",
+  "size": 82576167,
   "test": true,
-  "notes": "Done asks if you're finished with your pack, and Yes frees it. If somebody walks out without tapping Done, their pack lets go by itself after 6 hours."
+  "notes": "A pack lets go by itself after 3 hours if somebody walks out without tapping Done. Nobody else's sliders move when it does."
 }
