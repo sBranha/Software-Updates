@@ -1,9 +1,9 @@
 {
-  "version": "0.1.28",
-  "publishedAt": "2026-12-28T00:03:00Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.28.exe",
-  "sha256": "7632e8bb334488874ff6a260cfc92ca6e942619b8b3e6dfcede024b99153d576",
-  "size": 82553400,
+  "version": "0.1.29",
+  "publishedAt": "2026-12-28T00:38:20Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.29.exe",
+  "sha256": "3a1deaf0f216ab3d8daac318f2006b121b96ad2a1b037ebabb4def334ee3b667",
+  "size": 82575515,
   "test": true,
-  "notes": "Everybody has their own 4-digit PIN now. People make it the first time they sign in, or you can give them one in Admin under Names. You can change or clear it there too."
+  "notes": "Sliders show who's on them today, band included. Saved mixes and packs have pictures: mic, keys, electric, acoustic, bass and drums."
 }
