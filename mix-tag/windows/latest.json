@@ -1,9 +1,9 @@
 {
-  "version": "0.1.33",
-  "publishedAt": "2026-12-28T01:35:26Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.33.exe",
-  "sha256": "06935f342b91931e109e5be78fd69d387d6a5ab8cc6f3382895f7bfa0b974d55",
-  "size": 82556069,
+  "version": "0.1.34",
+  "publishedAt": "2026-12-28T01:52:27Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.34.exe",
+  "sha256": "bac1de8fc202e252b27956b0ef9afbad867cf8ab161cf37e756ca3b51b00669a",
+  "size": 82578570,
   "test": true,
-  "notes": "On the drum pack, Me moves the whole kit and opens to each drum. Phones dim after a minute to save battery, and one tap wakes them. Admin shows whose phone is connected and whose dropped off."
+  "notes": "Lock the sliders in settings: hold a knob for one second before it moves. In Admin, name the icon phones get, like Mix Tag Church or Mix Tag Home."
 }
