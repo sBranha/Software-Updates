@@ -1,9 +1,9 @@
 {
-  "version": "0.1.30",
-  "publishedAt": "2026-12-28T00:51:49Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.30.exe",
-  "sha256": "4a5eeb8ebd6804e5d4fdbda1036ef4e4ceabe170d4826042657c56b276623cdf",
-  "size": 82594643,
+  "version": "0.1.31",
+  "publishedAt": "2026-12-28T01:05:00Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.31.exe",
+  "sha256": "6405779029fd43a87f032b423a47bbfd2151b4a3387f16f4c4049a5acecd9e3d",
+  "size": 82551290,
   "test": true,
-  "notes": "The drum pad is under Drums now, and Tracks is called iPod."
+  "notes": "Done asks if you're finished with your pack, and Yes frees it. If somebody walks out without tapping Done, their pack lets go by itself after 6 hours."
 }
