@@ -1,9 +1,9 @@
 {
-  "version": "0.1.29",
-  "publishedAt": "2026-12-28T00:38:20Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.29.exe",
-  "sha256": "3a1deaf0f216ab3d8daac318f2006b121b96ad2a1b037ebabb4def334ee3b667",
-  "size": 82575515,
+  "version": "0.1.30",
+  "publishedAt": "2026-12-28T00:51:49Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.30.exe",
+  "sha256": "4a5eeb8ebd6804e5d4fdbda1036ef4e4ceabe170d4826042657c56b276623cdf",
+  "size": 82594643,
   "test": true,
-  "notes": "Sliders show who's on them today, band included. Saved mixes and packs have pictures: mic, keys, electric, acoustic, bass and drums."
+  "notes": "The drum pad is under Drums now, and Tracks is called iPod."
 }
