@@ -1,9 +1,9 @@
 {
-  "version": "0.1.32",
-  "publishedAt": "2026-12-28T01:13:58Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.32.exe",
-  "sha256": "e5e4f4f6abba3a6ef0165ef875f8a25ef9a714a7ca30fe8e4ad164b7fe19a8d1",
-  "size": 82576167,
+  "version": "0.1.33",
+  "publishedAt": "2026-12-28T01:35:26Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.33.exe",
+  "sha256": "06935f342b91931e109e5be78fd69d387d6a5ab8cc6f3382895f7bfa0b974d55",
+  "size": 82556069,
   "test": true,
-  "notes": "A pack lets go by itself after 3 hours if somebody walks out without tapping Done. Nobody else's sliders move when it does."
+  "notes": "On the drum pack, Me moves the whole kit and opens to each drum. Phones dim after a minute to save battery, and one tap wakes them. Admin shows whose phone is connected and whose dropped off."
 }
