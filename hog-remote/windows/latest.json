@@ -1,9 +1,9 @@
 {
-  "version": "0.3.7",
-  "publishedAt": "2026-12-28T14:45:00Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/hog-remote/windows/Hog-Remote-Setup-0.3.7.exe",
-  "sha256": "4f4cd827c72b0ac1205c34b3e5463ae1c4d82a88b5a9a196e10aae33c468d9a7",
-  "size": 79728840,
+  "version": "0.3.9",
+  "publishedAt": "2026-12-28T15:01:23Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/hog-remote/windows/Hog-Remote-Setup-0.3.9.exe",
+  "sha256": "6d8362c469c6af5f0c3cf791c0eb1e9e44f71ea2a98b3ed5a7b1622dc5bbaf3b",
+  "size": 79729109,
   "test": false,
-  "notes": "A scene can now start a Hog list by its number: Admin, Scenes, Hog list box."
+  "notes": "Scenes: Tick all, Untick all and Set all masters to 0. A scene can start a Hog list by its number."
 }
