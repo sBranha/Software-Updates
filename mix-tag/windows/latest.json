@@ -1,9 +1,9 @@
 {
-  "version": "0.1.27",
-  "publishedAt": "2026-12-27T22:13:22Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.27.exe",
-  "sha256": "10249d1791de5e1b08079ccc9ba5663dc76b8f21b36a690fdc69b3df4c7e7ad9",
-  "size": 82652138,
+  "version": "0.1.28",
+  "publishedAt": "2026-12-28T00:03:00Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.28.exe",
+  "sha256": "7632e8bb334488874ff6a260cfc92ca6e942619b8b3e6dfcede024b99153d576",
+  "size": 82553400,
   "test": true,
-  "notes": "Everybody has their own 4-digit PIN now. People make it the first time they sign in. If somebody forgets theirs, clear it in Admin under Names."
+  "notes": "Everybody has their own 4-digit PIN now. People make it the first time they sign in, or you can give them one in Admin under Names. You can change or clear it there too."
 }
