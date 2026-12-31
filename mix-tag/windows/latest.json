@@ -1,8 +1,8 @@
 {
-  "version": "0.1.35",
-  "publishedAt": "2026-12-31T01:27:00Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.35.exe",
-  "sha256": "1968f7cfc6b6a6b0daa43f1909826b6ae74b49d6c1a2067f80b25de762a39665",
-  "size": 82471211,
-  "notes": "Now for Mac too. Plainer wording. Your board, names and mixes stay the same."
+  "version": "0.1.36",
+  "publishedAt": "2026-12-31T23:46:18Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.36.exe",
+  "sha256": "7b159244ddc4009dafdd895becd832a531ca52469706461a0bb63bae506876b7",
+  "size": 82461575,
+  "notes": "Works with the Behringer X32 and Midas M32 too. Name your sliders in Admin. Your board, names and mixes stay the same."
 }

@@ -1,8 +1,8 @@
 {
-  "version": "0.1.35",
-  "publishedAt": "2026-12-31T01:27:00Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/macos-intel/Mix-Tag-0.1.35-x64.dmg",
-  "sha256": "3fff1051d5f831c96cde181d0df5fd83a59916813374c91f73609bf4b6aa7a4e",
-  "size": 94068826,
-  "notes": "Now for Mac too. Plainer wording. Your board, names and mixes stay the same."
+  "version": "0.1.36",
+  "publishedAt": "2026-12-31T23:46:18Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/macos-intel/Mix-Tag-0.1.36-x64.dmg",
+  "sha256": "e89791c4f6379d9a4a09f4eb494865036bb79a890d8d4911606346fe09dc1394",
+  "size": 94058938,
+  "notes": "Works with the Behringer X32 and Midas M32 too. Name your sliders in Admin. Your board, names and mixes stay the same."
 }
