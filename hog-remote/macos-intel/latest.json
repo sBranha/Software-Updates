@@ -2,8 +2,8 @@
   "version": "0.3.9",
   "publishedAt": "2026-12-28T15:01:27Z",
   "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/hog-remote/macos-intel/Hog-Remote-0.3.9-x64.dmg",
-  "sha256": "cde4c98ce7217d92ff11d8587df5548f3c6b60a18e48fc08c0488744eb540a3b",
-  "size": 92966525,
+  "sha256": "4b85d80dd50d510f1dd2103c5a59a9329899ce494c7bc79a34a3a531991167ff",
+  "size": 96495439,
   "test": false,
   "notes": "Scenes: Tick all, Untick all and Set all masters to 0. A scene can start a Hog list by its number."
 }
