@@ -1,0 +1,8 @@
+{
+  "version": "0.1.35",
+  "publishedAt": "2026-12-31T01:27:00Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/macos-intel/Mix-Tag-0.1.35-x64.dmg",
+  "sha256": "3fff1051d5f831c96cde181d0df5fd83a59916813374c91f73609bf4b6aa7a4e",
+  "size": 94068826,
+  "notes": "Now for Mac too. Plainer wording. Your board, names and mixes stay the same."
+}

@@ -1,0 +1,8 @@
+{
+  "version": "0.1.35",
+  "publishedAt": "2026-12-31T01:27:00Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/macos/Mix-Tag-0.1.35-arm64.dmg",
+  "sha256": "4ecee8a7c0e1f66e5a6c823ffefc015e3c6633d7d92e895bd35d4a865dce13a6",
+  "size": 88494178,
+  "notes": "Now for Mac too. Plainer wording. Your board, names and mixes stay the same."
+}
