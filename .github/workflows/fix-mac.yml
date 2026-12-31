@@ -1,0 +1,13 @@
+name: Put up the signed Mac download
+on: { push: { branches: ['fix/mac-signed'] } }
+permissions: { contents: write }
+jobs:
+  put:
+    runs-on: ubuntu-latest
+    env: { GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - run: |
+          set -e; mkdir old
+          gh release download capturepace-v0.7.0 -R sBranha/Software-Updates -p 'CapturePace-0.7.0-mac.dmg' -D old; echo "e0f1a81866e76b6fffe6aa51b4670c35b3dd44cd1de2252c5addee06358e14dd  old/CapturePace-0.7.0-mac.dmg" | sha256sum -c
+          git clone -q --depth 1 -b built/mac-signed https://github.com/sBranha/GoStream-Remote g; cat g/CapturePace-0.7.0-mac.dmg.part-* > CapturePace-0.7.0-mac.dmg; echo "4d54128e30ff2e81d3a3497ed56b99ac9c2e7e79e2d2e505994c7048ef7ef387  CapturePace-0.7.0-mac.dmg" | sha256sum -c
+          gh release upload capturepace-v0.7.0 'CapturePace-0.7.0-mac.dmg' -R sBranha/Software-Updates --clobber || gh release upload capturepace-v0.7.0 'old/CapturePace-0.7.0-mac.dmg' -R sBranha/Software-Updates --clobber
