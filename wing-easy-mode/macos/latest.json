@@ -1,9 +1,8 @@
 {
-  "version": "0.3.2",
-  "publishedAt": "2026-12-23T18:04:08Z",
-  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/wing-easy-mode/macos/WING-Easy-Mode-0.3.2-arm64.dmg",
-  "sha256": "b6b5a976da347134065746c749b075f7508256a2b0dac7e59bafc9daa5c18997",
-  "size": 89088855,
-  "test": true,
-  "notes": "Updating goes straight to the newest version now, instead of putting in one version and then the next."
+  "version": "0.3.3",
+  "publishedAt": "2026-12-31T01:38:44Z",
+  "installerUrl": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/wing-easy-mode/macos/WING-Easy-Mode-0.3.3-arm64.dmg",
+  "sha256": "93e941d70d4867e6b8f61013b5513053e11f8103ce9c048e9d8e22a7f61aee9b",
+  "size": 88137811,
+  "notes": "A new copy starts empty, so you add your own sound board and buttons. Copies already set up keep everything."
 }
