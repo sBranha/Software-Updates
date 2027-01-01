@@ -1,0 +1,3 @@
+1c2a90d3efcf3d6315539a303fb4d80f7cf3354138cccf4117085371482ea103  CapturePace-0.7.3-mac.dmg
+840874d10bcbadf5eebf7cfd77059f4d37681d12937f642c88638b81b44f3d01  CapturePace-Setup-0.7.3.exe
+1e3e5165c5e8634c64c7a9e90a10830e55b7b507f8f292eca9a5d20e8f1beea3  CapturePace-Setup-0.7.3.exe.blockmap

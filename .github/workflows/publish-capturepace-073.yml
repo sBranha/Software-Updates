@@ -1,0 +1,28 @@
+name: Publish CapturePace 0.7.3
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-capturepace-073.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      T: capturepace-v0.7.3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: capturepace
+          sparse-checkout-cone-mode: false
+      - run: |
+          git clone -q https://github.com/sBranha/GoStream-Remote -b built/capturepace --single-branch --depth 1 b
+          cd b && test "$(git rev-parse HEAD)" = bbdaea01d55c0f393a2c6b6565ca186d2ce0f2dc
+          for f in CapturePace-Setup-0.7.3.exe CapturePace-0.7.3-mac.dmg; do cat $f.part* > $f; done
+          [ -f CapturePace-Setup-0.7.3.exe.blockmap ] || cat CapturePace-Setup-0.7.3.exe.blockmap.part* > CapturePace-Setup-0.7.3.exe.blockmap
+          ls -l; sha256sum -c ../capturepace/sums-0.7.3.txt
+          gh release create $T --title "CapturePace 0.7.3" --notes-file ../capturepace/notes-0.7.3.md --latest=false CapturePace-Setup-0.7.3.exe CapturePace-Setup-0.7.3.exe.blockmap CapturePace-0.7.3-mac.dmg
+          curl -sSfL -o /tmp/x.exe https://github.com/$GH_REPO/releases/download/$T/CapturePace-Setup-0.7.3.exe && cmp /tmp/x.exe CapturePace-Setup-0.7.3.exe
+          gh release upload capturepace-latest ../capturepace/latest.yml --clobber
