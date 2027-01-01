@@ -8,15 +8,21 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}", T: capturepace-v0.7.2 }
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      T: capturepace-v0.7.2
     steps:
       - uses: actions/checkout@v4
-        with: { sparse-checkout: capturepace, sparse-checkout-cone-mode: false }
+        with:
+          sparse-checkout: capturepace
+          sparse-checkout-cone-mode: false
       - run: |
-          git clone -q https://github.com/sBranha/GoStream-Remote -b built/capturepace --single-branch --depth 1 b && test "$(git -C b rev-parse HEAD)" = origin/built/capturepace
-9f643bd7f5101f2e7b9ca261f035a7b026aef3c1
-          cd b && for f in CapturePace-Setup-0.7.2.exe CapturePace-0.7.2-mac.dmg CapturePace-Setup-0.7.2.exe.blockmap; do [ -f $f ] || cat $f.part* > $f; done
-          printf '%s\n' "6d6eb1f20abffb3dea74dc96dee6395be951897515d8e2c5ff714ec81b52b4ad  CapturePace-0.7.2-mac.dmg" "e709376d3e4dd0942929bbf186eb719de61687989f8ec8a03452fe954f99cba2  CapturePace-Setup-0.7.2.exe" "f241b9c611d3d21375ac34944c41a9e3992b4fbc7d70e8f74f7c45b1995985ea  CapturePace-Setup-0.7.2.exe.blockmap"  | sha256sum -c
+          git clone -q https://github.com/sBranha/GoStream-Remote -b built/capturepace --single-branch --depth 1 b
+          cd b && test "$(git rev-parse HEAD)" = 9f643bd7f5101f2e7b9ca261f035a7b026aef3c1
+          for f in CapturePace-Setup-0.7.2.exe CapturePace-0.7.2-mac.dmg; do cat $f.part* > $f; done
+          [ -f CapturePace-Setup-0.7.2.exe.blockmap ] || cat CapturePace-Setup-0.7.2.exe.blockmap.part* > CapturePace-Setup-0.7.2.exe.blockmap
+          ls -l; sha256sum -c ../capturepace/sums-0.7.2.txt
           gh release create $T --title "CapturePace 0.7.2" --notes-file ../capturepace/notes-0.7.2.md --latest=false CapturePace-Setup-0.7.2.exe CapturePace-Setup-0.7.2.exe.blockmap CapturePace-0.7.2-mac.dmg
           curl -sSfL -o /tmp/x.exe https://github.com/$GH_REPO/releases/download/$T/CapturePace-Setup-0.7.2.exe && cmp /tmp/x.exe CapturePace-Setup-0.7.2.exe
           gh release upload capturepace-latest ../capturepace/latest.yml --clobber
