@@ -1,0 +1,8 @@
+version: 0.7.2
+files:
+  - url: https://github.com/sBranha/Software-Updates/releases/download/capturepace-v0.7.2/CapturePace-Setup-0.7.2.exe
+    sha512: rw4eJkhef8qru74SCko0cf7Vb4/g/9B5BKNj8acuoYnH1l08u4dzvzwXOyKlbMV62guT55aTg9FdSGSF0whQEA==
+    size: 103118122
+path: https://github.com/sBranha/Software-Updates/releases/download/capturepace-v0.7.2/CapturePace-Setup-0.7.2.exe
+sha512: rw4eJkhef8qru74SCko0cf7Vb4/g/9B5BKNj8acuoYnH1l08u4dzvzwXOyKlbMV62guT55aTg9FdSGSF0whQEA==
+releaseDate: '2027-01-01T03:23:10.000Z'
